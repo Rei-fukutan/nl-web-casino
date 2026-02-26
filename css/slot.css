@@ -1,0 +1,71 @@
+.rainbow {
+    background: linear-gradient(90deg, #4158D0, #C850C0 30%, #FFCC70);
+    background: -webkit-linear-gradient(0deg, #4158D0, #C850C0 30%, #FFCC70);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+.cold {
+    display: inline-block;
+    background: linear-gradient(180deg, #0072b4 0%, #7bc0be 72%, #afebea 100%);
+    background: -webkit-linear-gradient(-90deg, #0072b4 0%, #7bc0be 72%, #afebea 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+.hot {
+    display: inline-block;
+    background: linear-gradient(135deg, #fed878 0%, #fa505e 100%);
+    background: -webkit-linear-gradient(-45deg, #fed878 0%, #fa505e 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+.gold {
+    display: inline-block;
+    background: linear-gradient(90deg, #a38131 0%, #e7c76d 33%, #ffe6c5 62%, #e3c05d 83%, #9d874e 100%);
+    background: -webkit-linear-gradient(0deg, #a38131 0%, #e7c76d 33%, #ffe6c5 62%, #e3c05d 83%, #9d874e 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+.cute {
+    display: inline-block;
+    background: linear-gradient(0deg, #fac0d3 20%, #97fef9 89%);
+    background: -webkit-linear-gradient(90deg, #fac0d3 20%, #97fef9 89%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+.metal_red {
+    text-align:center;
+    line-height:0.95em;
+    font-weight:bold;
+    color: transparent;
+    background: repeating-linear-gradient(0deg, #C62828 0.1em, #EF5350 0.2em, #FFEBEE 0.3em, #EF5350 0.4em, #C62828 0.5em); 
+    -webkit-background-clip: text;
+  }
+
+.rainbowanimation {
+    display: inline-block;
+    background: linear-gradient(45deg, #FA8BFF 16%, #2BD2FF 57%, #2BFF88 90%);
+    background: -webkit-linear-gradient(45deg, #FA8BFF 16%, #2BD2FF 57%, #2BFF88 90%);
+    background-size: 300% auto;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: gradientEffect 2.5s infinite alternate;
+  }
+  
+  @keyframes gradientEffect {
+    from {background-position: left}
+    to {background-position: right}
+  }
+  
+body{
+  background: linear-gradient(to right,#e60000,#f39800,#fff100,#009944,#0068b7,#1d2088,#920783,#e60000) 0 / 200%;
+  height: 80px;
+  animation: 5s rainbow_bg linear infinite;
+}
+@keyframes rainbow_bg{
+    100% { background-position: 200%; }
+}

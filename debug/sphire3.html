@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>輝く球体</title>
+    <style>
+        .container {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .sphere {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background-color: rgba(255, 0, 0, 0.7); /* 赤い球体 */
+            box-shadow: 0 0 20px rgba(255, 0, 0, 0.5); /* 輝きの影 */
+        }
+
+        .sphere.green {
+            background-color: rgba(0, 255, 0, 0.7); /* 緑の球体 */
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.5); /* 輝きの影 */
+        }
+
+        .sphere.blue {
+            background-color: rgba(0, 0, 255, 0.7); /* 青い球体 */
+            box-shadow: 0 0 20px rgba(0, 0, 255, 0.5); /* 輝きの影 */
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sphere"></div>
+        <div class="sphere green"></div>
+        <div class="sphere blue"></div>
+    </div>
+</body>
+</html>

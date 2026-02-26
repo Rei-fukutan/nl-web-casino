@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    /* CSSで丸い赤の球のスタイルを定義する */
+    .ball.red {
+      width: 200px; /* 幅を200pxにする */
+      height: 200px; /* 高さを200pxにする */
+      border-radius: 50%; /* 角を丸くする */
+      background-color: red; /* 背景色を赤にする */
+      box-shadow: 0 0 20px yellow; /* 黄色の影をつける */
+      animation: glow 2s infinite; /* 光るアニメーションを設定する */
+      filter: blur(5px) opacity(0.8); /* ぼかしと透明度を設定 */
+    }
+
+    /* 光るアニメーションのキーフレームを定義する */
+    @keyframes glow {
+      0% {
+        box-shadow: 0 0 20px yellow; /* 最初は黄色の影 */
+      }
+      50% {
+        box-shadow: 0 0 40px yellow; /* 半分のときは黄色の影を大きくする */
+      }
+      100% {
+        box-shadow: 0 0 20px yellow; /* 最後は黄色の影に戻す */
+      }
+    }
+
+    /* CSSで丸い緑の球のスタイルを定義する */
+    .ball.green {
+      background-color: green; /* 背景色を緑にする */
+      box-shadow: 0 0 20px lime; /* ライム色の影をつける */
+      animation-name: glow-green; /* 光るアニメーションを変更する */
+      margin-left: 50px; /* 左に50pxの余白をつける */
+    }
+
+    /* 光るアニメーションのキーフレームを変更する */
+    @keyframes glow-green {
+      0% {
+        box-shadow: 0 0 20px lime; /* 最初はライム色の影 */
+      }
+      50% {
+        box-shadow: 0 0 40px lime; /* 半分のときはライム色の影を大きくする */
+      }
+      100% {
+        box-shadow: 0 0 20px lime; /* 最後はライム色の影に戻す */
+      }
+    }
+
+    /* CSSで丸い青の球のスタイルを定義する */
+    .ball.blue {
+      background-color: blue; /* 背景色を青にする */
+      box-shadow: 0 0 20px cyan; /* シアン色の影をつける */
+      animation-name: glow-blue; /* 光るアニメーションを変更する */
+      margin-left: -350px; /* 左に-350px移動する（右に移動）*/
+      margin-top: -200px; /* 上に-200px移動する（下に移動）*/
+    }
+
+    /* 光るアニメーションのキーフレームを変更する */
+    @keyframes glow-blue {
+      0% {
+        box-shadow: 0 0 20px cyan; /* 最初はシアン色の影 */
+      }
+      50% {
+        box-shadow: 0 0 40px cyan; /* 半分のときはシアン色の影を大きくする */
+      }
+      100% {
+        box-shadow: 0 0 20px cyan; /* 最後はシアン色の影に戻す */
+      }
+    }
+    
+  </style>
+</head>
+<body>
+  <div class="ball red"></div><br> <!-- HTMLで丸い赤の球を表示する -->
+  <div class="ball green"></div><br> <!-- HTMLで丸い緑の球を表示する -->
+  <div class="ball blue"></div><br> <!-- HTMLで丸い青の球を表示する -->
+</body>
+</html>
