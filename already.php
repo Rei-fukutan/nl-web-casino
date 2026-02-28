@@ -1,5 +1,10 @@
 <?php
-$session = $_GET["session"];
+session_start();
+// ログインチェック（ログインしていない場合はトップへ）
+if (!isset($_SESSION['login_mcid'])) {
+    header('Location: index.php');
+    exit();
+}
 ?>
 
 <!DOCTYPE html>
@@ -19,16 +24,17 @@ $session = $_GET["session"];
 
     .container {
       max-width: 600px;
-      margin: 0 auto;
+      margin: 50px auto;
       padding: 20px;
       background-color: #fff;
       border: 1px solid #ddd;
       box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
       text-align: center;
+      border-radius: 8px;
     }
 
     h1 {
-      color: #333;
+      color: #d32f2f;
       font-size: 24px;
       margin-top: 0;
     }
@@ -40,19 +46,36 @@ $session = $_GET["session"];
     }
 
     .message {
-      color: #888;
-      font-size: 14px;
-      margin-top: 20px;
+      color: #333;
+      font-weight: bold;
+      margin: 20px 0;
+    }
+
+    .loader {
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid #3498db;
+      border-radius: 50%;
+      width: 30px;
+      height: 30px;
+      animation: spin 2s linear infinite;
+      margin: 20px auto;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>承諾済みの申請です。</h1>
-    <p>既に処理が完了しているため、キャンセルできませんでした。</p>
-    <br>
-    <p class="message">自動で画面が切り替わります。</p>
+    <h1>リクエストエラー</h1>
+    <p class="message">このリクエストは既に処理されているか、無効です。</p>
+    <p>自動でマイページに戻ります。切り替わらない場合は以下のリンクをクリックしてください。</p>
+    <div class="loader"></div>
+    <a href="mypage.php" style="color: #3498db; text-decoration: none;">マイページへ戻る</a>
   </div>
-  <meta http-equiv="refresh" content="3; url=mypage.php?session=<?php echo $session; ?>">
+
+  <meta http-equiv="refresh" content="3; url=mypage.php">
 </body>
 </html>

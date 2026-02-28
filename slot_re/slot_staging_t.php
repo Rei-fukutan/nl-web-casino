@@ -1,364 +1,224 @@
 <?php
-    include '../function/function.php';
-    $session = $_GET["session"]; 
+session_start();
+include '../function/function.php';
 
-    ini_set( 'display_errors', 1 ); 
+ini_set('display_errors', 1);
+date_default_timezone_set('Asia/Tokyo');
 
-    try
-    {     
-        $pdo = new PDO('sqlite:../user.db');
-    }
-    catch (PDOException $e)
-    {
-        die ('DB Error');
-    }   
+// 1. ログインチェック
+if (!isset($_SESSION['login_mcid'])) {
+    header('Location: ../login_form.php');
+    exit();
+}
 
-    $count = 0;
+$mcid = $_SESSION['login_mcid'];
 
-    if (isset($_GET["session"]))
-    {
-        $session = $_GET["session"]; 
+try {
+    $pdo = new PDO('sqlite:../user.db');
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    die('DB Error');
+}
 
-        $sql = "SELECT COUNT(session = '$session' OR NULL) FROM t_user";
-        $all = $pdo->query($sql);
-        $cnt = $all->fetchColumn();
+try {
+    $pdo->beginTransaction();
 
-        $sql = "SELECT * FROM t_user WHERE session = :session";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':session', "$session");
-        $all->execute(); 
+    // ★4倍レート用テーブル参照
+    $stmt_slot = $pdo->prepare("SELECT * FROM t_slot_t WHERE mcid = :mcid");
+    $stmt_slot->execute([':mcid' => $mcid]);
+    $slot = $stmt_slot->fetch();
 
-        while ($row = $all->fetch()) {
-            $mcid= htmlspecialchars($row['mcid']);  
-            $never= htmlspecialchars($row['never']); 
-            $set_trophy= $row['set_trophy'];   
-        }   
-
-        $sql = "SELECT * FROM t_slot_t WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':mcid', "$mcid");
-        $all->execute(); 
-
-        while ($row = $all->fetch()) {
-            $mode= htmlspecialchars($row['mode']);
-            $situation= htmlspecialchars($row['situation']);
-            $count= htmlspecialchars($row['count']);
-            $role= htmlspecialchars($row['role']);
-            $rt= htmlspecialchars($row['rt']);
-            $get= htmlspecialchars($row['get']);
-            $hit= htmlspecialchars($row['hit']);
-            $staging= htmlspecialchars($row['staging']);
-        }  
+    if (!$slot) {
+        header('Location: slot_top_t.php');
+        exit();
     }
 
-    if($cnt == 1)
-    {
-    ?>
+    $situation = (int)$slot['situation'];
+    $count = (int)$slot['count'];
+    $hit = (int)$slot['hit'];
+    $staging = (int)$slot['staging'];
 
-    <!DOCTYPE html>
-    <html lang="ja">
-        <head>
-            <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-            <meta http-equiv="X-UA-Compatible" content="IE=edge">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <link rel="stylesheet" href="../css/slot_staging.css">
-            <link rel="stylesheet" href="../css/style.css">
-            <style type="text/css">
-            <?php
-            if($staging == 1) {    
-                ?>
-                body{
-                background-color: #ffffff;
-                }
-                <?php
-            }
-            if($staging == 2) {    
-                ?>
-                body{
-                background-color: #5555ff;
-                }
-                <?php
-            }
-            if($staging == 3) {    
-                ?>
-                body{
-                background-color: #55ff55;
-                }
-                <?php
-            }
-            if($staging == 4) {    
-                ?>
-                body{
-                background-color: #ff5555;
-                }
-                <?php
-            }
-            if($staging == 5) {    
-                ?>
-                body{
-                background: linear-gradient(to right,#e60000,#f39800,#fff100,#009944,#0068b7,#1d2088,#920783,#e60000) 0 / 200%;
-                height: 80px;
-                animation: 5s rainbow_bg linear infinite;
-                }
-                @keyframes rainbow_bg{
-                    100% { background-position: 200%; }
-                }
-                <?php
-            }
-            ?>
-            </style>
-        <title>演出</title>
-        </head>
-        <body id="body">
-            <?php
-            if($hit == 0) {
-                $result_list = [
-                    '0' => 90,
-                    '1' => 10,
-                ];
-        
-                $result_number = random_int(1, array_sum($result_list));
-            
-                $total_weight = 0;
-                foreach ($result_list as $name => $weight)
-                {
-                    $total_weight += $weight;
-                    if ($result_number <= $total_weight)
-                    {
-                        $result = $name;
-                        break;
-                    }
-                }
+    $new_situation = $situation;
+    $new_hit = $hit;
+    $new_count = $count;
+    $award_trophy = false;
 
-                if($result == 0) {
-                    echo "<h1><font color=#000000>ボタンを押せ</font></h1>";
-                    echo "<button id=\"LostBtn\"><font color=#000000>PUSH</font></button>";
-                    echo "<button id=\"HitBtn\" class=\"hidden\">PUSH</button>";
-                }
-                else if($result == 1) {
-                    echo "<h1><font color=#ff0000>ボタンを押せ</font></h1>";
-                    echo "<button id=\"LostBtn\"><font color=#ff0000>PUSH</font></button>";
-                    echo "<button id=\"HitBtn\" class=\"hidden\">PUSH</button>";
-                }
-            }
-            if($hit >= 1) {
-                $result_list = [
-                    '0' => 40,
-                    '1' => 40,
-                    '2' => 20,
-                ];
-        
-                $result_number = random_int(1, array_sum($result_list));
-            
-                $total_weight = 0;
-                foreach ($result_list as $name => $weight)
-                {
-                    $total_weight += $weight;
-                    if ($result_number <= $total_weight)
-                    {
-                        $result = $name;
-                        break;
-                    }
-                }
-
-                if($result == 0) {
-                    echo "<h1><font color=#000000>ボタンを押せ</font></h1>";
-                    echo "<button id=\"HitBtn\"><font color=#000000>PUSH</font></button>";
-                    echo "<button id=\"LostBtn\" class=\"hidden\">PUSH</button>";
-                }
-                else if($result == 1) {
-                    echo "<h1><font color=#ff0000>ボタンを押せ</font></h1>";
-                    echo "<button id=\"HitBtn\"><font color=#ff0000>PUSH</font></button>";
-                    echo "<button id=\"LostBtn\" class=\"hidden\">PUSH</button>";
-                }
-                else if($result == 2) {
-                    echo "<h1><span class=\"rainbow_font\">ボタンを押せ</span></h1>";
-                    echo "<button id=\"HitBtn\"><span class=\"rainbow_font\">PUSH</span></button>";
-                    echo "<button id=\"LostBtn\" class=\"hidden\">PUSH</button>";
-                }
-                
-            }
-            ?>
-
-            <input type="hidden" id="url" value="slot_top_t.php?session=<?php echo $session; ?>">
-        </body>
-    </html>
-    <?php
-    if($hit == 1) {
-        $result_list = [
-            'RB' => 79,
-            'BB/W' => 40,
-            'BB/B' => 40,
-            'BB/R' => 40,
-            'BB/V' => 1,
-        ];
-
+    if ($hit == 1) { 
+        $result_list = ['RB' => 79, 'BB/W' => 40, 'BB/B' => 40, 'BB/R' => 40, 'BB/V' => 1];
         $result_number = random_int(1, array_sum($result_list));
-    
         $total_weight = 0;
-        foreach ($result_list as $name => $weight)
-        {
+        $bonus = 'RB';
+        foreach ($result_list as $name => $weight) {
             $total_weight += $weight;
-            if ($result_number <= $total_weight)
-            {
-                $bonus = $name;
-                break;
+            if ($result_number <= $total_weight) {
+                $bonus = $name; break;
             }
         }
-        if($bonus == 'RB') {
-            $situationUpdate = 4;
-        }
-        else if($bonus == 'BB/W') {
-            $situationUpdate = 5;
-        }
-        else if($bonus == 'BB/B') {
-            $situationUpdate = 6;
-        }
-        else if($bonus == 'BB/R') {
-            $situationUpdate = 7;
-        }
-        else if($bonus == 'BB/V') {
-            $situationUpdate = 8;
-
-            trophyUpdate($mcid,"trophy_500004",0,2,$pdo);
-        }
-        $sql = "UPDATE t_slot_t SET situation = :situation WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':situation', $situationUpdate);
-        $all->bindValue(':mcid', $mcid);
-        $all->execute();
-
-        $sql = "UPDATE t_slot_t SET hit = 0 WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':mcid', $mcid);
-        $all->execute();
-
-        $sql = "UPDATE t_slot_t SET count = 0 WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':mcid', $mcid);
-        $all->execute();
-    }
-    else if($hit == 2) {
-        $sql = "UPDATE t_slot_t SET situation = 3 WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':mcid', $mcid);
-        $all->execute();
-
-        $sql = "UPDATE t_slot_t SET hit = 0 WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':mcid', $mcid);
-        $all->execute();
-
-        $sql = "UPDATE t_slot_t SET count = 0 WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':mcid', $mcid);
-        $all->execute();
-    }
-    else if($hit == 3) {
-        $sql = "UPDATE t_slot_t SET situation = 8 WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':mcid', $mcid);
-        $all->execute();
-
-        $sql = "UPDATE t_slot_t SET hit = 0 WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':mcid', $mcid);
-        $all->execute();
-
-        $sql = "UPDATE t_slot_t SET count = 0 WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':mcid', $mcid);
-        $all->execute();
-
-        trophyUpdate($mcid,"trophy_500004",0,2,$pdo);
-    }
-    else if($hit == 4) {
-        $sql = "UPDATE t_slot_t SET hit = 0 WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':mcid', $mcid);
-        $all->execute();
-
-        $count = $count - 10;
-
-        $sql = "UPDATE t_slot_t SET count = :count WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':count', $count);
-        $all->bindValue(':mcid', $mcid);
-        $all->execute();
-    }
+        if ($bonus == 'RB') $new_situation = 4;
+        else if ($bonus == 'BB/W') $new_situation = 5;
+        else if ($bonus == 'BB/B') $new_situation = 6;
+        else if ($bonus == 'BB/R') $new_situation = 7;
+        else if ($bonus == 'BB/V') { $new_situation = 8; $award_trophy = true; }
+        $new_hit = 0;
+        $new_count = 0;
+    } else if ($hit == 2) { 
+        $new_situation = 3; $new_hit = 0; $new_count = 0;
+    } else if ($hit == 3) { 
+        $new_situation = 8; $new_hit = 0; $new_count = 0; $award_trophy = true;
+    } else if ($hit == 4) { 
+        $new_hit = 0; $new_count = $count - 10;
     }
 
-    else if($cnt > 1)
-    {
-        echo $count;
-        echo $mcid;
-        echo "重複したセッションを検出しました。<br>修復しますので再ログインをお願い致します。<br>自動で画面が切り替わります。";
-        $_SESSION = array();
-        @session_destroy();
-
-        if (isset($_COOKIE["PHPSESSID"])) {
-        setcookie("PHPSESSID", '', time() - 1800, '/');
-        }
-
-        session_start();   
+    if ($hit >= 1) {
+        // ★4倍レート用テーブル更新
+        $sql_update = "UPDATE t_slot_t SET situation = :situation, hit = :hit, count = :count WHERE mcid = :mcid";
+        $stmt_update = $pdo->prepare($sql_update);
+        $stmt_update->execute([':situation' => $new_situation, ':hit' => $new_hit, ':count' => $new_count, ':mcid' => $mcid]);
         
-        date_default_timezone_set('Asia/Tokyo');
-        ini_set('display_errors',1);
-
-        $session = session_id();
-
-        $sql = "UPDATE t_user SET session = :session WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':session', $session);
-        $all->bindValue(':mcid', $mcid);
-        $all->execute();
-
-        ?>
-        <meta http-equiv="refresh" content=" 3; url=../login_form.php">
-        <?php
-    }
-    else if(isset($_GET["session"]))
-    {
-        echo "セッションが期限切れです。<br>自動で画面が切り替わります。";
-        ?>
-        <meta http-equiv="refresh" content=" 3; url=../login_form.php">
-        <?php
-    }
-    else
-    {
-        echo "不明なエラーです。<br>自動で画面が切り替わります。";
-        ?>
-        <meta http-equiv="refresh" content=" 3; url=../login_form.php">
-        <?php
+        // ★4倍レート用称号 (trophy_500004)
+        if ($award_trophy) {
+            $pdo->prepare("UPDATE t_trophy SET trophy_500004 = 2 WHERE mcid = :mcid AND trophy_500004 = 0")->execute([':mcid' => $mcid]);
+        }
     }
 
-    $pdo  = null;
+    sessionUpdate($mcid, $pdo);
+    $pdo->commit();
+} catch (Exception $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    die('Error');
+}
 ?>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../css/style.css">
+    <title>演出 - Webカジノ</title>
+    <style>
+        <?php
+        if ($staging == 1) echo "body { background-color: #ffffff; }";
+        if ($staging == 2) echo "body { background-color: #5555ff; }";
+        if ($staging == 3) echo "body { background-color: #55ff55; }";
+        if ($staging == 4) echo "body { background-color: #ff5555; }";
+        if ($staging == 5) echo "body { background: linear-gradient(to right,#e60000,#f39800,#fff100,#009944,#0068b7,#1d2088,#920783,#e60000) 0 / 200%; height: 100vh; animation: 5s rainbow_bg linear infinite; } @keyframes rainbow_bg { 100% { background-position: 200%; } }";
+        ?>
+        body { margin: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; font-family: sans-serif; }
+        .instruction { font-size: 24px; font-weight: bold; margin-bottom: 40px; text-shadow: 0 2px 4px rgba(0,0,0,0.3); }
+        .arcade-btn { font-size: 32px; font-weight: bold; width: 150px; height: 150px; border-radius: 50%; border: none; cursor: pointer; transition: all 0.1s; position: relative; display: flex; justify-content: center; align-items: center; }
+        .arcade-btn:active, .arcade-btn.pressed { transform: translateY(15px); box-shadow: 0 2px 0 #222 !important; }
+        .btn-black { background: #333; color: #fff; box-shadow: 0 15px 0 #111; border: 2px solid #555; }
+        .btn-red { background: #e74c3c; color: #fff; box-shadow: 0 15px 0 #c0392b; border: 2px solid #ff7979; }
+        .btn-rainbow { background: linear-gradient(45deg, #ff0000, #ffff00, #00ff00, #0000ff, #ff0000); background-size: 400%; animation: rb-btn 2s linear infinite; color: #fff; box-shadow: 0 15px 0 #333; border: 4px solid #fff; }
+        @keyframes rb-btn { 0% { background-position: 0% 50%; } 100% { background-position: 100% 50%; } }
+        .result-text { position: absolute; top: 50%; transform: translate(-50%, -50%) scale(0); font-size: 80px; font-weight: 900; opacity: 0; transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); pointer-events: none; text-shadow: 3px 3px 0 #000; }
+        .result-text.show { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        .win-text { color: #f1c40f; }
+        .lose-text { color: #7f8c8d; }
+        @keyframes shake { 0%, 100% { transform: translate(0,0); } 10%, 30%, 50%, 70%, 90% { transform: translate(-5px,-5px); } 20%, 40%, 60%, 80% { transform: translate(5px,5px); } }
+        .shake-screen { animation: shake 0.4s; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body id="body">
+    <div id="resultMessage" class="result-text"></div>
+    <div class="btn-container" id="btnContainer">
+        <?php
+        if ($hit == 0) {
+            $r = (random_int(1, 100) <= 10) ? 1 : 0;
+            $msg = ($r == 0) ? "style='color:#000;'" : "style='color:#ff0000;'";
+            $cls = ($r == 0) ? "btn-black" : "btn-red";
+            echo "<div class='instruction' $msg>気合いを入れて押せ！</div>";
+            echo "<button id='LostBtn' class='arcade-btn $cls'>PUSH</button>";
+        } else {
+            $res_list = ['0' => 60, '1' => 35, '2' => 5];
+            $r_num = random_int(1, array_sum($res_list));
+            $tw = 0; $res = '0';
+            foreach ($res_list as $n => $w) { $tw += $w; if ($r_num <= $tw) { $res = $n; break; } }
+            if ($res == '0') {
+                echo "<div class='instruction' style='color:#000;'>気合いを入れて押せ！</div>";
+                echo "<button id='HitBtn' class='arcade-btn btn-black'>PUSH</button>";
+            } else if ($res == '1') {
+                echo "<div class='instruction' style='color:#ff0000;'>気合いを入れて押せ！</div>";
+                echo "<button id='HitBtn' class='arcade-btn btn-red'>PUSH</button>";
+            } else {
+                echo "<div class='instruction rainbow_font'>ボーナス確定！？</div>";
+                echo "<button id='HitBtn' class='arcade-btn btn-rainbow'>PUSH</button>";
+            }
+        }
+        ?>
+        <input type="hidden" id="url" value="slot_top_t.php">
+    </div>
 
-<script>
-let url = document.getElementById('url');
+    <audio id="snd_stop" src="../sounds/stop.mp3" preload="auto"></audio>
+    <audio id="snd_revive" src="../sounds/revive.mp3" preload="auto"></audio>
+    <audio id="snd_win" src="../sounds/win.mp3" preload="auto"></audio>
 
-const body = document.getElementById('body');
+    <script>
+        const url = document.getElementById('url').value;
+        const body = document.getElementById('body');
+        const btnContainer = document.getElementById('btnContainer');
+        const msg = document.getElementById('resultMessage');
+        const LostBtn = document.getElementById('LostBtn');
+        const HitBtn = document.getElementById('HitBtn');
+        const sndStop = document.getElementById('snd_stop');
+        const sndRevive = document.getElementById('snd_revive');
+        const sndWin = document.getElementById('snd_win');
 
-const LostBtn = document.getElementById('LostBtn');
-LostBtn.addEventListener('click', () => {
-  body.classList.toggle('a');
-  LostBtn.classList.toggle('hidden');
+        if (LostBtn) {
+            LostBtn.addEventListener('click', () => {
+                LostBtn.classList.add('pressed');
+                sndStop.play();
+                setTimeout(() => {
+                    btnContainer.classList.add('hidden');
+                    msg.innerHTML = "ハズレ...";
+                    msg.classList.add('lose-text', 'show');
+                    setTimeout(() => { window.location.href = url; }, 1500);
+                }, 200);
+            });
+        }
 
-  window.setTimeout(timer1, 1000);
-    function timer1(){
-        window.location.href = url.value;
-    }
-});
+        if (HitBtn) {
+            HitBtn.addEventListener('click', () => {
+                HitBtn.classList.add('pressed');
+                sndStop.play();
+                const isResurrection = (Math.random() < 0.15);
 
-const HitBtn = document.getElementById('HitBtn');
-HitBtn.addEventListener('click', () => {
-  body.classList.toggle('b');
-  HitBtn.classList.toggle('hidden');
-
-  window.setTimeout(timer2, 2000);
-    function timer2(){
-        window.location.href = url.value;
-    }
-});
-</script>
+                if (isResurrection) {
+                    setTimeout(() => {
+                        btnContainer.classList.add('hidden');
+                        msg.innerHTML = "ハズレ...";
+                        msg.classList.add('lose-text', 'show');
+                        setTimeout(() => {
+                            sndRevive.play();
+                            body.classList.add('shake-screen');
+                            msg.innerHTML = "まだまだぁ！！";
+                            msg.style.color = "#ff00ff";
+                            setTimeout(() => {
+                                sndWin.play();
+                                msg.innerHTML = "WIN!!";
+                                msg.className = 'result-text win-text show';
+                                body.style.background = "linear-gradient(to right,#e60000,#f39800,#fff100,#009944,#0068b7,#1d2088,#920783,#e60000) 0 / 200%";
+                                body.style.animation = "5s rainbow_bg linear infinite";
+                                setTimeout(() => { window.location.href = url; }, 3000);
+                            }, 1500);
+                        }, 3000);
+                    }, 400);
+                } else {
+                    body.classList.add('shake-screen');
+                    setTimeout(() => {
+                        sndWin.play();
+                        btnContainer.classList.add('hidden');
+                        msg.innerHTML = "WIN!!";
+                        msg.classList.add('win-text', 'show');
+                        body.style.background = "linear-gradient(to right,#e60000,#f39800,#fff100,#009944,#0068b7,#1d2088,#920783,#e60000) 0 / 200%";
+                        body.style.animation = "5s rainbow_bg linear infinite";
+                        setTimeout(() => { window.location.href = url; }, 3000);
+                    }, 400);
+                }
+            });
+        }
+    </script>
+</body>
+</html>

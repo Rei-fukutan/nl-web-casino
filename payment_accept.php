@@ -1,75 +1,116 @@
 <?php
-    include 'function/function.php';
+session_start();
 
-    ini_set('display_errors',1);
+// 修正した関数ファイルを読み込む
+include 'function/function.php';
 
-    try{
-        $pdo = new PDO('sqlite:user.db');
-    }catch(PDOException $e){
-        die('DB Error');
+ini_set('display_errors', 1);
+date_default_timezone_set('Asia/Tokyo');
+
+// 1. ログインチェック
+if (!isset($_SESSION['login_mcid'])) {
+    header('Location: login_form.php');
+    exit();
+}
+
+try {
+    $pdo = new PDO('sqlite:user.db');
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+} catch(PDOException $e) {
+    die('DB Error');
+}
+
+// 2. データの受け取り
+$login_mcid = $_SESSION['login_mcid']; // 受理操作をしている本人
+$id = $_POST["id"] ?? ''; // 申請ID
+$ts = date("Y/m/d H:i:s");
+$ip = $_SERVER["REMOTE_ADDR"];
+$current_session = session_id();
+
+if (empty($id)) {
+    die('不正なリクエストです。');
+}
+
+try {
+    // 3. 権限チェック (function.php の関数を使用)
+    // 操作している本人が Premium 権限を持っているか確認
+    $premium = permissionCheck($login_mcid, "premium", $pdo);
+    if ($premium == 0) {
+        header('Location: permission_error.php');
+        exit();
     }
 
+    // 4. トランザクション開始
+    $pdo->beginTransaction();
 
-    $id= $_POST["id"];
-    // $mcid= $_POST["mcid"];
-    // $password= $_POST["password"];
-    // $info= $_POST["info"];
-    // $division= $_POST["division"];
-    // $value= $_POST["value"];
-    $session= $_POST["session"];
+    // 対象の申請データを取得
+    $stmt = $pdo->prepare("SELECT * FROM t_pay WHERE id = ?");
+    $stmt->execute([$id]);
+    $pay_data = $stmt->fetch();
 
-    $sql = "SELECT * FROM t_pay WHERE id = :id";
-    $all = $pdo->query($sql);
-    $all->bindValue(':id', $id);
-    $all->execute();
-    while ($row = $all->fetch()) 
-    {
-        $mcid= htmlspecialchars($row['mcid']);
-        $value= htmlspecialchars($row['value']);
-        $ts= htmlspecialchars($row['ts']);
-        $info= htmlspecialchars($row['info']);
-        $division= htmlspecialchars($row['division']);
+    if (!$pay_data) {
+        $pdo->rollBack();
+        die('指定された申請が見つかりません。');
     }
 
-    $premium = permissionCheck($mcid,"premium",$pdo);
+    $target_mcid = $pay_data['mcid']; // 申請をしたユーザー
+    $value = $pay_data['value'];
+    $info = $pay_data['info'];
+    $division = $pay_data['division'];
 
-    if($premium == 0) {
-        $url = 'permission_error.php?session='.$session;
-        header('Location: '.$url);
-        exit;
+    // 自分の申請を自分で受理することはできない（不正防止）
+    if ($login_mcid === $target_mcid) {
+        $pdo->rollBack();
+        die('自分の申請を受理することはできません。');
     }
-    elseif($info != 0) {
-        $url = 'already.php?session='.$session;
-        header('Location: '.$url);
-        exit;
+
+    // 5. 既に処理済み（infoが0以外）の場合はエラー画面へ
+    if ($info != 0) {
+        $pdo->rollBack();
+        header('Location: already.php');
+        exit();
     }
-    elseif($info == 0) {
-        $info = 3;
-        $sql = "UPDATE t_pay SET info = :info WHERE id = :id";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':info', $info);
-        $all->bindValue(':id', $id);
-        $all->execute();
 
-        $sql = "SELECT * FROM t_user WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':mcid', "$mcid");
-        $all->execute(); 
-        while ($row = $all->fetch()) {
-            $never= htmlspecialchars($row['never']);
-        }   
+    // 入金申請以外は受理できない
+    if ($division !== "入金") {
+        $pdo->rollBack();
+        die('入金申請以外は受理できません。');
+    }
 
-        $never = $never + $value;
+    // 6. 申請を「貸金中（info=3）」に更新
+    $stmt_update = $pdo->prepare("UPDATE t_pay SET info = 3 WHERE id = ?");
+    $stmt_update->execute([$id]);
 
-        $sql = "UPDATE t_user SET never = :never WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':never', $never);
-        $all->bindValue(':mcid', $mcid);
-        $all->execute();
+    // 7. 申請者のネバーを増やし、履歴を残す (function.php の関数を使用)
+    // 受理された側にネバーを付与します
+    neverUpdate($target_mcid, $value, $ts, $ip, '受理', $login_mcid, $current_session, $pdo);
 
-        $url = 'mypage.php?session='.$session;
+    // 8. 受理した側（自分）にも履歴を残す（誰の申請を助けたか）
+    $sql_hist = "INSERT INTO t_history (mcid, value, ts, ip, division, info, session) VALUES (:mcid, 0, :ts, :ip, '貸金受理', :info, :session)";
+    $stmt_hist = $pdo->prepare($sql_hist);
+    $stmt_hist->execute([
+        ':mcid' => $login_mcid,
+        ':ts' => $ts,
+        ':ip' => $ip,
+        ':info' => $target_mcid, // 誰の申請を受理したか
+        ':session' => $current_session
+    ]);
 
-        header('Location: '.$url);
-    }   
+    // セッションIDの更新
+    sessionUpdate($login_mcid, $pdo);
 
+    // すべて成功したら確定
+    $pdo->commit();
+
+    // マイページへ戻る
+    header('Location: mypage.php');
+    exit();
+
+} catch (Exception $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    die('受理処理中にエラーが発生しました。');
+}
 ?>

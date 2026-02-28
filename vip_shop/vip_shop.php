@@ -1,352 +1,214 @@
 <?php
+session_start();
+ini_set('display_errors', 1);
+date_default_timezone_set('Asia/Tokyo');
 
-ini_set( 'display_errors', 1 ); 
+// 1. ログインチェック
+if (!isset($_SESSION['login_mcid'])) {
+    header("Location: ../login_form.php");
+    exit();
+}
 
-    try
-    {     
-        $pdo = new PDO('sqlite:../user.db');
-    }
-    catch (PDOException $e)
-    {
-        die ('DB Error');
-    }   
+try {     
+    $pdo = new PDO('sqlite:../user.db');
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    die ('DB Error');
+}   
 
-if (isset($_GET["session"]))
-    {
-        $session = $_GET["session"]; 
+$mcid_session = $_SESSION['login_mcid'];
+$current_session = session_id();
 
-        $sql = "SELECT COUNT(session = '$session' OR NULL) FROM t_user";
-        $all = $pdo->query($sql);
-        $count = $all->fetchColumn();
+// 2. ユーザーデータの取得と重複ログインチェック
+$stmt = $pdo->prepare("SELECT * FROM t_user WHERE mcid = :mcid");
+$stmt->bindValue(':mcid', $mcid_session);
+$stmt->execute(); 
+$user = $stmt->fetch();
 
-        $sql = "SELECT * FROM t_user WHERE session = :session";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':session', "$session");
-        $all->execute(); 
+if (!$user || $user['session'] !== $current_session) {
+    header("Location: ../login_form.php");
+    exit();
+}
 
-        while ($row = $all->fetch()) {
-            $mcid= htmlspecialchars($row['mcid']);  
-            $password= htmlspecialchars($row['password']);  
-            $never= htmlspecialchars($row['never']); 
-            $fpt= htmlspecialchars($row['fpt']); 
-            $set_trophy= $row['set_trophy'];   
-            $vippt= htmlspecialchars($row['vippt']); 
-            $name_span= htmlspecialchars($row['name_span']); 
-        }   
-    }
+$mcid = htmlspecialchars($user['mcid'], ENT_QUOTES, 'UTF-8');
+$never = (int)$user['never'];
+$fpt = (int)$user['fpt'];
+$vippt = (int)$user['vippt'];
+$set_trophy = $user['set_trophy'];
+$name_span = htmlspecialchars($user['name_span'], ENT_QUOTES, 'UTF-8');
 
-    if($count == 1)
-    {
-        ?>
+// 3. 各種所有状況（名前色・称号・権限）の取得
+$stmt_namespan = $pdo->prepare("SELECT * FROM t_namespan WHERE mcid = ?");
+$stmt_namespan->execute([$mcid]);
+$namespans = $stmt_namespan->fetch();
 
-        <!DOCTYPE html>
-        <html lang="ja">
-            <head>
-                <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-                <meta http-equiv="X-UA-Compatible" content="IE=edge">
-                <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                <link rel="stylesheet" href="../css/style.css">
-                <title>VIP SHOP</title>
-            </head>
-            <body>
-                <h1><span class="vip">VIP SHOP</span></h1>
-                <td><a href="../mypage.php?session=<?php echo $session; ?>">マイページ</a></td>
-                <hr>
-                <h3>《<?php echo $set_trophy; ?>》<span class="<?php echo $name_span; ?>"><?php echo $mcid; ?></span></h3>
-                <br><font color="#E6DC00"><b>所持ネバー : <?php echo number_format($never); ?> N</b></font>
-                <br><font color="#BE3232"><b>所持fpt : <?php echo number_format($fpt); ?> pt </b></font>
-                <br><font color="#5555BE"><b>所持VIPpt : <?php echo number_format($vippt); ?> pt </b></font>
-                <br>
-                <br>
-                <hr>
-                <h3>購入</h3>
-                <table border="1">  
-                    <tr>
-                        <th>カテゴリー</th>
-                        <th>詳細</th>
-                        <th>値段</th>
-                        <th>条件</th>
-                        <th>購入</th>
-                    </tr>
-                
-                <?php
-                    $sql = "SELECT * FROM t_trophy WHERE mcid = :mcid";
-                    $all = $pdo->query($sql);
-                    $all->bindValue(':mcid', $mcid);
-                    $all->execute();
-                    while ($row = $all->fetch()) 
-                    {
-                        $trophy_100000= htmlspecialchars($row['trophy_100000']);
-                        $trophy_100001= htmlspecialchars($row['trophy_100001']);
-                        $trophy_100002= htmlspecialchars($row['trophy_100002']);
-                        $trophy_100003= htmlspecialchars($row['trophy_100003']);
-                        $trophy_200000= htmlspecialchars($row['trophy_200000']);
-                        $trophy_200001= htmlspecialchars($row['trophy_200001']);
-                        $trophy_200002= htmlspecialchars($row['trophy_200002']);
-                        $trophy_200003= htmlspecialchars($row['trophy_200003']);
-                        $trophy_300000= htmlspecialchars($row['trophy_300000']);
-                        $trophy_300001= htmlspecialchars($row['trophy_300001']);
-                        $trophy_300002= htmlspecialchars($row['trophy_300002']);
-                        $trophy_300003= htmlspecialchars($row['trophy_300003']);
-                        $trophy_400000= htmlspecialchars($row['trophy_400000']);
-                        $trophy_400001= htmlspecialchars($row['trophy_400001']);
-                        $trophy_400002= htmlspecialchars($row['trophy_400002']);
-                        $trophy_400003= htmlspecialchars($row['trophy_400003']);
-                        $trophy_500000= htmlspecialchars($row['trophy_500000']);
-                        $trophy_500001= htmlspecialchars($row['trophy_500001']);
-                        $trophy_500002= htmlspecialchars($row['trophy_500002']);
-                        $trophy_500003= htmlspecialchars($row['trophy_500003']);
-                        $trophy_600000= htmlspecialchars($row['trophy_600000']);
-                        $trophy_600001= htmlspecialchars($row['trophy_600001']);
-                        $trophy_600002= htmlspecialchars($row['trophy_600002']);
-                        $trophy_600003= htmlspecialchars($row['trophy_600003']);
-                        $trophy_700000= htmlspecialchars($row['trophy_700000']);
-                        $trophy_700001= htmlspecialchars($row['trophy_700001']);
-                        $trophy_700002= htmlspecialchars($row['trophy_700002']);
-                        $trophy_700003= htmlspecialchars($row['trophy_700003']);
-                        $trophy_800000= htmlspecialchars($row['trophy_800000']);
-                        $trophy_800001= htmlspecialchars($row['trophy_800001']);
-                        $trophy_800002= htmlspecialchars($row['trophy_800002']);
-                        $trophy_800003= htmlspecialchars($row['trophy_800003']);
-                        $trophy_900000= htmlspecialchars($row['trophy_900000']);
-                        $trophy_900001= htmlspecialchars($row['trophy_900001']);
-                        $trophy_900002= htmlspecialchars($row['trophy_900002']);
-                        $trophy_900003= htmlspecialchars($row['trophy_900003']);
-                    }
+$stmt_trophy = $pdo->prepare("SELECT * FROM t_trophy WHERE mcid = ?");
+$stmt_trophy->execute([$mcid]);
+$trophies = $stmt_trophy->fetch();
 
-                    $sql = "SELECT * FROM t_namespan WHERE mcid = :mcid";
-                    $all = $pdo->query($sql);
-                    $all->bindValue(':mcid', $mcid);
-                    $all->execute();
-                    while ($row = $all->fetch()) 
-                    {
-                        $namespan_00= htmlspecialchars($row['namespan_00']);
-                        $namespan_01= htmlspecialchars($row['namespan_01']);
-                        $namespan_02= htmlspecialchars($row['namespan_02']);
-                        $namespan_03= htmlspecialchars($row['namespan_03']);
-                        $namespan_04= htmlspecialchars($row['namespan_04']);
-                        $namespan_05= htmlspecialchars($row['namespan_05']);
-                        $namespan_06= htmlspecialchars($row['namespan_06']);
-                        $namespan_07= htmlspecialchars($row['namespan_07']);
-                        $namespan_08= htmlspecialchars($row['namespan_08']);
-                        $namespan_09= htmlspecialchars($row['namespan_09']);
-                        $namespan_10= htmlspecialchars($row['namespan_10']);
-                    }
+$stmt_perm = $pdo->prepare("SELECT * FROM t_permission WHERE mcid = ?");
+$stmt_perm->execute([$mcid]);
+$permissions = $stmt_perm->fetch();
 
-                    $sql = "SELECT * FROM t_permission WHERE mcid = :mcid";
-                    $all = $pdo->query($sql);
-                    $all->bindValue(':mcid', $mcid);
-                    $all->execute();
-                    while ($row = $all->fetch()) 
-                    {
-                        $permission_vip= htmlspecialchars($row['vip']);
-                        $permission_premium= htmlspecialchars($row['premium']);
-                        $permission_re= htmlspecialchars($row['re_v']);
-                        $permission_roar= htmlspecialchars($row['roar_v']);
-                        $permission_curse= htmlspecialchars($row['curse_v']);
-                        $permission_re_cntmemory= htmlspecialchars($row['re_cntmemory']);
-                    }
-
-                    if($namespan_01 == 0)
-                    {
-                        ?>
-                        <tr>
-                            <td>名前色</td>
-                            <td><b><span class="vip"><?php echo $mcid; ?></span></b></td>
-                            <td>500 VIPpt</td>
-                            <td>-</td>
-                            <form action="vipshop_buy.php" method="POST">
-                                <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                <dd><input type="hidden" name="buy_content" value="namespan_01"></dd>
-                                <dd><input type="hidden" name="info" value="VIP"></dd>
-                                <dd><input type="hidden" name="value" value="-500"></dd>
-                                <td><input type="submit" name="buy" value="購入"></td>
-                            </form>
-                        </tr>
-                        <?php
-                    }
-                    if($namespan_02 == 0)
-                    {
-                        ?>
-                        <tr>
-                            <td>名前色</td>
-                            <td><b><span class="gold"><?php echo $mcid; ?></span></b></td>
-                            <td>5,000 VIPpt</td>
-                            <td>-</td>
-                            <form action="vipshop_buy.php" method="POST">
-                                <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                <dd><input type="hidden" name="buy_content" value="namespan_02"></dd>
-                                <dd><input type="hidden" name="info" value="gold"></dd>
-                                <dd><input type="hidden" name="value" value="-5000"></dd>
-                                <td><input type="submit" name="buy" value="購入"></td>
-                            </form>
-                        </tr>
-                        <?php
-                    }
-                    if($namespan_03 == 0)
-                    {
-                        ?>
-                        <tr>
-                            <td>名前色</td>
-                            <td><b><span class="gaming_font"><?php echo $mcid; ?></span></b></td>
-                            <td>10,000 VIPpt</td>
-                            <td>-</td>
-                            <form action="vipshop_buy.php" method="POST">
-                                <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                <dd><input type="hidden" name="buy_content" value="namespan_03"></dd>
-                                <dd><input type="hidden" name="info" value="gaming_font"></dd>
-                                <dd><input type="hidden" name="value" value="-10000"></dd>
-                                <td><input type="submit" name="buy" value="購入"></td>
-                            </form>
-                        </tr>
-                        <?php
-                    }
-
-                    if($trophy_900001 == 0)
-                    {
-                        ?>
-                        <tr>
-                            <td>称号</td>
-                            <td><b><span class="vip">VIP</span></b></td>
-                            <td>500 VIPpt</td>
-                            <td>-</td>
-                            <form action="vipshop_buy.php" method="POST">
-                                <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                <dd><input type="hidden" name="buy_content" value="trophy_900001"></dd>
-                                <dd><input type="hidden" name="info" value="VIP"></dd>
-                                <dd><input type="hidden" name="value" value="-500"></dd>
-                                <td><input type="submit" name="buy" value="購入"></td>
-                            </form>
-                        </tr>
-
-                        <?php
-                    }
-
-                    if($trophy_900002 == 0)
-                    {
-                        ?>
-                        <tr>
-                            <td>称号</td>
-                            <td><b><span class="gold">Premium</span></b></td>
-                            <td>5,000 VIPpt</td>
-                            <td>-</td>
-                            <form action="vipshop_buy.php" method="POST">
-                                <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                <dd><input type="hidden" name="buy_content" value="trophy_900002"></dd>
-                                <dd><input type="hidden" name="info" value="Premium"></dd>
-                                <dd><input type="hidden" name="value" value="-5000"></dd>
-                                <td><input type="submit" name="buy" value="購入"></td>
-                            </form>
-                        </tr>
-
-                        <?php
-                    }
-
-                    if($trophy_900003 == 0)
-                    {
-                        ?>
-                        <tr>
-                            <td>称号</td>
-                            <td><b><span class="gaming_font">諭吉の一撃</span></b></td>
-                            <td>10,000 VIPpt</td>
-                            <td>-</td>
-                            <form action="vipshop_buy.php" method="POST">
-                                <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                <dd><input type="hidden" name="buy_content" value="trophy_900003"></dd>
-                                <dd><input type="hidden" name="info" value="諭吉の一撃"></dd>
-                                <dd><input type="hidden" name="value" value="-10000"></dd>
-                                <td><input type="submit" name="buy" value="購入"></td>
-                            </form>
-                        </tr>
-
-                        <?php
-                    }
-
-                    if($permission_re_cntmemory == 0)
-                    {
-                        ?>
-                        <tr>
-                            <td>拡張機能</td>
-                            <td><span class="metal_red">スロット[Re]カチカチくん</span></td>
-                            <td>1,000 VIPpt</td>
-                            <td>-</td>
-                            <form action="vipshop_buy.php" method="POST">
-                                <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                <dd><input type="hidden" name="buy_content" value="re_cntmemory"></dd>
-                                <dd><input type="hidden" name="info" value="スロット[Re]カチカチくん"></dd>
-                                <dd><input type="hidden" name="value" value="-1000"></dd>
-                                <td><input type="submit" name="buy" value="購入"></td>
-                            </form>
-                        </tr>
-
-                        <?php
-                    }
-
-                    ?>
-                </table>
-            </body>
-        </html>
-                <?php
-                }
-
-
-    else if($count > 1)
-    {
-        echo $count;
-        echo $mcid;
-        echo "重複したセッションを検出しました。<br>修復しますので再ログインをお願い致します。<br>自動で画面が切り替わります。";
-        $_SESSION = array();
-        @session_destroy();
-
-        if (isset($_COOKIE["PHPSESSID"])) {
-        setcookie("PHPSESSID", '', time() - 1800, '/');
-        }
-
-        session_start();   
-        
-        date_default_timezone_set('Asia/Tokyo');
-        ini_set('display_errors',1);
-
-        try{
-            $pdo = new PDO('sqlite:user.db');
-        }catch(PDOException $e){
-            die('DB Error');
-        }
-
-        $session = session_id();
-
-        $sql = "UPDATE t_user SET session = :session WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':session', $session);
-        $all->bindValue(':mcid', $mcid);
-        $all->execute();
-
-        ?>
-        <meta http-equiv="refresh" content=" 3; url=../login_form.php">
-        <?php
-    }
-
-    else if(isset($_POST["mcid"]))
-    {
-        echo "IDとパスワードが一致しません。<br>自動で画面が切り替わります。";
-        ?>
-        <meta http-equiv="refresh" content=" 3; url=../login_form.php">
-        <?php
-    }
-    else if(isset($_GET["session"]))
-    {
-        echo "セッションが期限切れです。<br>自動で画面が切り替わります。";
-        ?>
-        <meta http-equiv="refresh" content=" 3; url=../login_form.php">
-        <?php
-    }
-    else
-    {
-        echo "不明なエラーです。<br>自動で画面が切り替わります。";
-        ?>
-        <meta http-equiv="refresh" content=" 3; url=../login_form.php">
-        <?php
-    }
-
-    $pdo  = null;
+// 4. VIPショップアイテムの定義リスト
+// table: どのデータベースのテーブルで管理されているか
+$vip_items = [
+    [
+        'id' => 'namespan_01', 'table' => 't_namespan', 'category' => '名前色',
+        'display' => '<span class="vip">' . $mcid . '</span>', 'price' => 500, 'info' => 'VIP'
+    ],
+    [
+        'id' => 'namespan_02', 'table' => 't_namespan', 'category' => '名前色',
+        'display' => '<span class="gold">' . $mcid . '</span>', 'price' => 5000, 'info' => 'gold'
+    ],
+    [
+        'id' => 'namespan_03', 'table' => 't_namespan', 'category' => '名前色',
+        'display' => '<span class="gaming_font">' . $mcid . '</span>', 'price' => 10000, 'info' => 'gaming_font'
+    ],
+    [
+        'id' => 'trophy_900001', 'table' => 't_trophy', 'category' => '称号',
+        'display' => '<span class="vip"><b>VIP</b></span>', 'price' => 500, 'info' => 'VIP'
+    ],
+    [
+        'id' => 'trophy_900002', 'table' => 't_trophy', 'category' => '称号',
+        'display' => '<span class="gold"><b>Premium</b></span>', 'price' => 5000, 'info' => 'Premium'
+    ],
+    [
+        'id' => 'trophy_900003', 'table' => 't_trophy', 'category' => '称号',
+        'display' => '<span class="gaming_font"><b>諭吉の一撃</b></span>', 'price' => 10000, 'info' => '諭吉の一撃'
+    ],
+    [
+        'id' => 're_cntmemory', 'table' => 't_permission', 'category' => '拡張機能',
+        'display' => '<span class="metal_red">スロット[Re]カチカチくん</span>', 'price' => 1000, 'info' => 'スロット[Re]カチカチくん'
+    ]
+];
 ?>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VIP SHOP - Webカジノ</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <style>
+        :root {
+            --primary: #8e44ad;
+            --primary-hover: #9b59b6;
+            --vippt-color: #5555BE;
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --border-color: #eaeaea;
+        }
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; background-color: var(--bg-color); margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 900px; margin: 0 auto; }
+        
+        .header-card { background: var(--card-bg); border-radius: 12px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; border-top: 4px solid var(--primary); }
+        .user-status { display: flex; gap: 20px; font-weight: bold; font-size: 14px; }
+        
+        .btn { display: inline-block; padding: 10px 15px; border-radius: 6px; border: none; font-weight: bold; cursor: pointer; text-decoration: none; text-align: center; }
+        .btn-outline { border: 2px solid var(--primary); color: var(--primary); background: transparent; }
+        .btn-outline:hover { background: var(--primary); color: white; }
+        .btn-buy { background: var(--primary); color: white; transition: background 0.2s; }
+        .btn-buy:hover { background: var(--primary-hover); }
+        
+        table { width: 100%; border-collapse: collapse; background: var(--card-bg); border-radius: 8px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        th, td { padding: 15px; text-align: left; border-bottom: 1px solid var(--border-color); }
+        th { background-color: #f8f9fa; color: #333; font-weight: bold; }
+        tr:last-child td { border-bottom: none; }
+        
+        .item-category { font-weight: bold; padding: 4px 8px; border-radius: 4px; color: white; font-size: 12px; display: inline-block; }
+        .cat-namespan { background-color: #e67e22; }
+        .cat-trophy { background-color: #f1c40f; color: #333; }
+        .cat-perm { background-color: #e74c3c; }
+        
+        .item-price { color: var(--vippt-color); font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header-card">
+            <div>
+                <h2 style="margin:0; color: var(--primary);"><span class="vip">VIP SHOP</span></h2>
+                <div style="font-size:14px; margin-top:5px;">
+                    《<?php echo $set_trophy; ?>》 <span class="<?php echo $name_span; ?>"><?php echo $mcid; ?></span>
+                </div>
+            </div>
+            <div class="user-status">
+                <div>所持N: <span style="color:#E6DC00;"><?php echo number_format($never); ?></span></div>
+                <div>所持fpt: <span style="color:#BE3232;"><?php echo number_format($fpt); ?></span></div>
+                <div>所持VIPpt: <span style="color:var(--vippt-color);"><?php echo number_format($vippt); ?></span></div>
+                <a href="../mypage.php" class="btn btn-outline" style="padding: 5px 15px;">戻る</a>
+            </div>
+        </div>
+
+        <h3 style="color: #2c3e50; border-left: 4px solid var(--primary); padding-left: 10px;">購入可能アイテム</h3>
+        <p style="color: #666; font-size: 14px; margin-bottom: 20px;">
+            ※既に所有しているアイテムや機能は一覧に表示されません。
+        </p>
+        
+        <div style="overflow-x: auto; margin-bottom: 30px;">
+            <table>
+                <tr>
+                    <th>カテゴリー</th>
+                    <th>詳細（プレビュー）</th>
+                    <th>値段</th>
+                    <th>購入</th>
+                </tr>
+                <?php 
+                $has_items = false;
+                foreach ($vip_items as $item): 
+                    // 所有状況のチェック
+                    $is_owned = false;
+                    if ($item['table'] === 't_namespan') {
+                        $is_owned = isset($namespans[$item['id']]) && $namespans[$item['id']] == 1;
+                    } elseif ($item['table'] === 't_trophy') {
+                        $is_owned = isset($trophies[$item['id']]) && $trophies[$item['id']] == 1;
+                    } elseif ($item['table'] === 't_permission') {
+                        $is_owned = isset($permissions[$item['id']]) && $permissions[$item['id']] == 1;
+                    }
+
+                    // 所有している場合は表示をスキップ
+                    if ($is_owned) {
+                        continue;
+                    }
+                    $has_items = true;
+
+                    // カテゴリバッジのクラス名判定
+                    $cat_class = '';
+                    if ($item['category'] == '名前色') $cat_class = 'cat-namespan';
+                    else if ($item['category'] == '称号') $cat_class = 'cat-trophy';
+                    else $cat_class = 'cat-perm';
+                ?>
+                <tr>
+                    <td>
+                        <span class="item-category <?php echo $cat_class; ?>">
+                            <?php echo $item['category']; ?>
+                        </span>
+                    </td>
+                    <td style="font-size: 18px;"><?php echo $item['display']; ?></td>
+                    <td class="item-price"><?php echo number_format($item['price']); ?> VIPpt</td>
+                    <td>
+                        <form action="vipshop_buy.php" method="POST" style="margin: 0;">
+                            <input type="hidden" name="buy_content" value="<?php echo $item['id']; ?>">
+                            <input type="hidden" name="info" value="<?php echo htmlspecialchars($item['info'], ENT_QUOTES, 'UTF-8'); ?>">
+                            <input type="hidden" name="value" value="-<?php echo $item['price']; ?>">
+                            <button type="submit" class="btn btn-buy" style="padding: 8px 15px;">購入</button>
+                        </form>
+                    </td>
+                </tr>
+                <?php endforeach; ?>
+                
+                <?php if (!$has_items): ?>
+                <tr>
+                    <td colspan="4" style="text-align:center; color:#777; padding: 30px;">
+                        現在購入可能なアイテムはありません。（全て所有済みです）
+                    </td>
+                </tr>
+                <?php endif; ?>
+            </table>
+        </div>
+        
+    </div>
+</body>
+</html>

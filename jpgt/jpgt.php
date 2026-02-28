@@ -1,216 +1,135 @@
 <?php
-    include '../function/function.php';
+session_start();
+include '../function/function.php';
 
-    $mcid = $_POST["mcid"];
-    $cnt = $_POST["cnt"];
-    
-    date_default_timezone_set('Asia/Tokyo');
-    ini_set('display_errors',1);
+date_default_timezone_set('Asia/Tokyo');
+ini_set('display_errors', 1);
 
-    try{
-        $pdo = new PDO('sqlite:../user.db');
-    }catch(PDOException $e){
-        die('DB Error');
+// 1. ログインチェック
+if (!isset($_SESSION['login_mcid'])) {
+    header('Location: ../login_form.php');
+    exit();
+}
+
+$mcid = $_SESSION['login_mcid'];
+$cnt = (int)($_POST["cnt"] ?? 0);
+$ts = date("Y/m/d H:i:s");
+$ip = $_SERVER["REMOTE_ADDR"];
+$current_session = session_id();
+
+try {
+    $pdo = new PDO('sqlite:../user.db');
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    die('DB Error');
+}
+
+if ($cnt <= 0) die('不正なリクエストです。');
+
+try {
+    // 2. トランザクション開始
+    $pdo->beginTransaction();
+
+    // ユーザー情報の取得と残高チェック
+    $never = neverSelect($mcid, $pdo);
+    $bet = $cnt * 100000;
+
+    if ($never < $bet) {
+        $pdo->rollBack();
+        header('Location: ../shortage.php');
+        exit();
     }
 
-    $sql = "SELECT * FROM t_jpgt";
-        $all = $pdo->query($sql);
+    // 現在の総ハマり回数を取得
+    $stmt_jp = $pdo->query("SELECT SUM(cnt) as total_cnt FROM t_jpgt");
+    $jp_data = $stmt_jp->fetch();
+    $current_sum = (int)($jp_data['total_cnt'] ?? 0);
 
-        $sum = 0;
-        
-        while ($row = $all->fetch()) 
-        {
-            $add_cnt= htmlspecialchars($row['cnt']);
-            
-            $sum += $add_cnt;
-        }
+    // 今回の回転データを記録
+    $stmt_insert = $pdo->prepare("INSERT INTO t_jpgt(mcid, cnt, sum, ts, ip, session) VALUES (?, ?, ?, ?, ?, ?)");
+    $stmt_insert->execute([$mcid, $cnt, $current_sum, $ts, $ip, $current_session]);
 
-        $never = neverSelect($mcid,$pdo);
+    // 抽選用重み設定
+    $weight_list = [];
+    if ($cnt == 1)    $weight_list = ['Lost' => 99990, 'SJP' => 5, 'LJP' => 5];
+    if ($cnt == 10)   $weight_list = ['Lost' => 9990,  'SJP' => 5, 'LJP' => 5];
+    if ($cnt == 100)  $weight_list = ['Lost' => 990,   'SJP' => 5, 'LJP' => 5];
+    if ($cnt == 1000) $weight_list = ['Lost' => 90,    'SJP' => 5, 'LJP' => 5];
 
-            $session = sessionUpdate($mcid,$pdo);
-
-            $bet = $cnt*100000;
-
-            if($never < $bet)
-            {
-                $url = 'shortage.php?session='.$session;
-                header('Location: '.$url);
-                exit;
-            }
-
-        $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE,PDO::FETCH_ASSOC);
-            $ts = date("Y/m/d H:i:s");
-            $ip = $_SERVER["REMOTE_ADDR"] ;
-            $pdo->exec("INSERT INTO t_jpgt(mcid,cnt,sum,ts,ip,session) VALUES ('$mcid','$cnt','$sum','$ts','$ip','$session')");
-
-
-    if($cnt == 1){
-        $weight_list = [
-            'Lost' => 99990,
-            'SJP' => 5,
-            'LJP' => 5,
-        ];
-    }
-    if($cnt == 10){
-        $weight_list = [
-            'Lost' => 9990,
-            'SJP' => 5,
-            'LJP' => 5,
-        ];
-    }
-    if($cnt == 100){
-        $weight_list = [
-            'Lost' => 990,
-            'SJP' => 5,
-            'LJP' => 5,
-        ];
-    }
-    if($cnt == 1000){
-        $weight_list = [
-            'Lost' => 90,
-            'SJP' => 5,
-            'LJP' => 5,
-        ];
-    }
-
-    $value = $cnt*-100000;
-    $never = $never + $value;
-
-    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE,PDO::FETCH_ASSOC);
-    $division = "JPGT";
-    $info = "Lost";
-    neverUpdate($mcid,$value,$ts,$ip,$division,$info,$session,$pdo);
-        
     $result_number = random_int(1, array_sum($weight_list));
-    
     $total_weight = 0;
-    foreach ($weight_list as $name => $weight)
-    {
+    $result = "Lost";
+
+    foreach ($weight_list as $name => $weight) {
         $total_weight += $weight;
-        if ($result_number <= $total_weight)
-        {
+        if ($result_number <= $total_weight) {
             $result = $name;
             break;
         }
     }
-    
-    if ($result == "Lost")
-    {
-        $url = 'lost.php?session='.$session;
-        header('Location: '.$url);
-    }
-    if ($result == "SJP")
-    {
-        $pay = 650000000 + ($sum * 10000);
 
+    // 共通のネバー消費処理（一旦Lostとして処理）
+    neverUpdate($mcid, -$bet, $ts, $ip, "JPGT", "Lost", $current_session, $pdo);
+
+    if ($result === "Lost") {
+        $pdo->commit();
+        header('Location: lost.php');
+        exit();
+    }
+
+    // --- 当選時の処理 ---
+    $pay = 0;
+    $info = "";
+    $trophy_col = "";
+
+    if ($result === "SJP") {
+        $pay = 650000000 + ($current_sum * 10000);
         $info = "S JP";
-
-        neverUpdate($mcid,$pay,$ts,$ip,$division,$info,$session,$pdo);
-        fptUpdate($mcid,1000,$ts,$ip,$info,$session,$pdo);
-
-        $sql = "DELETE FROM t_jpgt";
-        $all = $pdo->query($sql);
-
-        $sql = "UPDATE sqlite_sequence SET seq = 0 WHERE name = :t_jpgt";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':t_jpgt', "t_jpgt");
-        $all->execute();
-
-        $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE,PDO::FETCH_ASSOC);
-
-            $pdo->exec("INSERT INTO t_jphis(mcid,cnt,sum,jp,pay,ts,ip,session) VALUES ('$mcid','$cnt','$sum','$info','$pay','$ts','$ip','$session')");
-
-                $sql = "SELECT * FROM t_trophy WHERE mcid = :mcid";
-                $all = $pdo->query($sql);
-                $all->bindValue(':mcid', $mcid);
-                $all->execute();
-
-
-                while ($row = $all->fetch()) 
-                {
-                    $trophy_300000= htmlspecialchars($row['trophy_300000']);
-                    $trophy_300002= htmlspecialchars($row['trophy_300002']);
-                }
-
-                if($trophy_300000 == 0) {
-                    $change_trophy = 2;
-                    $sql = "UPDATE t_trophy SET trophy_300000 = :change_trophy WHERE mcid = :mcid";
-
-                    $all = $pdo->prepare($sql);
-                    $all->bindValue(':change_trophy', $change_trophy);
-                    $all->bindValue(':mcid', $mcid);
-                    $all->execute();
-                }
-
-                if($trophy_300002 == 0 && $pay >= 1500000000) {
-                    $change_trophy = 2;
-                    $sql = "UPDATE t_trophy SET trophy_300002 = :change_trophy WHERE mcid = :mcid";
-
-                    $all = $pdo->prepare($sql);
-                    $all->bindValue(':change_trophy', $change_trophy);
-                    $all->bindValue(':mcid', $mcid);
-                    $all->execute();
-                }
-        
-        $url = 'sjp.php?session='.$session.'&pay='.$pay;
-        header('Location: '.$url);
-        }
-        if ($result == "LJP")
-        {
-        $pay = 250000000 + ($sum * 50000);
-
+        $trophy_col = "trophy_300000";
+    } else if ($result === "LJP") {
+        $pay = 250000000 + ($current_sum * 50000);
         $info = "L JP";
-
-        neverUpdate($mcid,$pay,$ts,$ip,$division,$info,$session,$pdo);
-        fptUpdate($mcid,1000,$ts,$ip,$info,$session,$pdo);
-
-        $sql = "DELETE FROM t_jpgt";
-        $all = $pdo->query($sql);
-
-        $sql = "UPDATE sqlite_sequence SET seq = 0 WHERE name = :t_jpgt";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':t_jpgt', "t_jpgt");
-        $all->execute();
-
-        $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE,PDO::FETCH_ASSOC);
-
-            $pdo->exec("INSERT INTO t_jphis(mcid,cnt,sum,jp,pay,ts,ip,session) VALUES ('$mcid','$cnt','$sum','$info','$pay','$ts','$ip','$session')");
-        
-                    $sql = "SELECT * FROM t_trophy WHERE mcid = :mcid";
-                    $all = $pdo->query($sql);
-                    $all->bindValue(':mcid', $mcid);
-                    $all->execute();
-    
-    
-                    while ($row = $all->fetch()) 
-                    {
-                        $trophy_300001= htmlspecialchars($row['trophy_300001']);
-                        $trophy_300002= htmlspecialchars($row['trophy_300002']);
-                    }
-    
-                    if($trophy_300001 == 0) {
-                        $change_trophy = 2;
-                        $sql = "UPDATE t_trophy SET trophy_300001 = :change_trophy WHERE mcid = :mcid";
-    
-                        $all = $pdo->prepare($sql);
-                        $all->bindValue(':change_trophy', $change_trophy);
-                        $all->bindValue(':mcid', $mcid);
-                        $all->execute();
-                    }
-
-                    if($trophy_300002 == 0 && $pay >= 1500000000) {
-                        $change_trophy = 2;
-                        $sql = "UPDATE t_trophy SET trophy_300002 = :change_trophy WHERE mcid = :mcid";
-    
-                        $all = $pdo->prepare($sql);
-                        $all->bindValue(':change_trophy', $change_trophy);
-                        $all->bindValue(':mcid', $mcid);
-                        $all->execute();
-                    }
-
-        $url = 'ljp.php?session='.$session.'&pay='.$pay;
-        header('Location: '.$url);
-        
+        $trophy_col = "trophy_300001";
     }
-    
-?>
+
+    // 当選金の付与と履歴保存
+    neverUpdate($mcid, $pay, $ts, $ip, "JPGT", $info, $current_session, $pdo);
+    fptUpdate($mcid, 1000, $ts, $ip, $info, $current_session, $pdo);
+
+    // JP履歴に保存
+    $stmt_his = $pdo->prepare("INSERT INTO t_jphis(mcid, cnt, sum, jp, pay, ts, ip, session) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    $stmt_his->execute([$mcid, $cnt, $current_sum, $info, $pay, $ts, $ip, $current_session]);
+
+    // JPデータの初期化
+    $pdo->exec("DELETE FROM t_jpgt");
+    $pdo->exec("UPDATE sqlite_sequence SET seq = 0 WHERE name = 't_jpgt'");
+
+    // 称号の付与チェック
+    $stmt_t = $pdo->prepare("SELECT * FROM t_trophy WHERE mcid = ?");
+    $stmt_t->execute([$mcid]);
+    $trophies = $stmt_t->fetch();
+
+    if ($trophies) {
+        // 当該JP称号の付与
+        if ($trophies[$trophy_col] == 0) {
+            $pdo->prepare("UPDATE t_trophy SET $trophy_col = 2 WHERE mcid = ?")->execute([$mcid]);
+        }
+        // 「JPの支配者」(15億以上)の付与
+        if ($trophies['trophy_300002'] == 0 && $pay >= 1500000000) {
+            $pdo->prepare("UPDATE t_trophy SET trophy_300002 = 2 WHERE mcid = ?")->execute([$mcid]);
+        }
+    }
+
+    sessionUpdate($mcid, $pdo);
+    $pdo->commit();
+
+    // 当選画面へリダイレクト
+    $redirect = ($result === "SJP") ? "sjp.php" : "ljp.php";
+    header("Location: $redirect?pay=$pay");
+    exit();
+
+} catch (Exception $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    die('処理中にエラーが発生しました。');
+}

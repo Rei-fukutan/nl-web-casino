@@ -1,596 +1,591 @@
 <?php
-    ini_set( 'display_errors', 1 ); 
+session_start();
+ini_set( 'display_errors', 1 ); 
+date_default_timezone_set('Asia/Tokyo');
 
-    try
-    {     
-        $pdo = new PDO('sqlite:user.db');
-    }
-    catch (PDOException $e)
-    {
-        die ('DB Error');
-    }   
+// ログインしていない場合は弾く
+if (!isset($_SESSION['login_mcid'])) {
+    header("Location: login_form.php");
+    exit();
+}
 
-    $count = 0;
+try {     
+    $pdo = new PDO('sqlite:user.db');
+} catch (PDOException $e) {
+    die ('DB Error');
+}   
 
-    if(isset($_POST["mcid"]))
-    {
-        $mcid = $_POST["mcid"];
-        $post_password = $_POST["password"]; 
+$mcid_session = $_SESSION['login_mcid'];
+$current_session = session_id(); 
 
-        //ログイン確認 mcidとパスワードの一致を確認
-        $sql = "SELECT COUNT(mcid = '$mcid' AND password = '$post_password' OR NULL) FROM t_user";
-        $all = $pdo->query($sql);
-        $count = $all->fetchColumn();
+$sql = "SELECT * FROM t_user WHERE mcid = :mcid";
+$stmt = $pdo->prepare($sql);
+$stmt->bindValue(':mcid', $mcid_session);
+$stmt->execute(); 
+$row = $stmt->fetch();
 
-        $sql = "SELECT * FROM t_user WHERE mcid = :mcid AND password = :post_password";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':mcid', "$mcid");
-        $all->bindValue(':post_password', "$post_password");
-        $all->execute(); 
+// ユーザーがDBに見つからない場合
+if (!$row) {
+    $_SESSION = array();
+    session_destroy();
+    header("Location: login_form.php");
+    exit();
+}
 
-        while ($row = $all->fetch()) {
-            $mcid= htmlspecialchars($row['mcid']);  
-            $password= htmlspecialchars($row['password']);  
-            $never= htmlspecialchars($row['never']); 
-            $fpt= htmlspecialchars($row['fpt']); 
-            $set_trophy= $row['set_trophy']; 
-            $session= htmlspecialchars($row['session']); 
-            $vippt= htmlspecialchars($row['vippt']); 
-            $name_span= htmlspecialchars($row['name_span']); 
-        }   
-    }
-
-    else if (isset($_GET["session"]))
-    {
-        $session = $_GET["session"]; 
-
-        $sql = "SELECT COUNT(session = '$session' OR NULL) FROM t_user";
-        $all = $pdo->query($sql);
-        $count = $all->fetchColumn();
-
-        $sql = "SELECT * FROM t_user WHERE session = :session";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':session', "$session");
-        $all->execute(); 
-
-        while ($row = $all->fetch()) {
-            $mcid= htmlspecialchars($row['mcid']);  
-            $password= htmlspecialchars($row['password']);  
-            $never= htmlspecialchars($row['never']); 
-            $fpt= htmlspecialchars($row['fpt']); 
-            $set_trophy= $row['set_trophy'];   
-            $vippt= htmlspecialchars($row['vippt']); 
-            $name_span= htmlspecialchars($row['name_span']); 
-        }   
+// 重複ログインのチェックと修復ロジック
+if ($row['session'] !== $current_session) {
+    echo htmlspecialchars($row['mcid']) . " さん、重複したセッションを検出しました。<br>";
+    echo "修復しますので再ログインをお願い致します。<br>自動で画面が切り替わります。";
+    
+    $_SESSION = array();
+    session_destroy();
+    if (isset($_COOKIE["PHPSESSID"])) {
+        setcookie("PHPSESSID", '', time() - 1800, '/');
     }
 
-    if($count == 1)
-    {
-        ?>
+    session_start();   
+    $new_session = session_id();
 
-        <!DOCTYPE html>
-        <html lang="ja">
-            <head>
-                <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-                <meta http-equiv="X-UA-Compatible" content="IE=edge">
-                <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                <link rel="stylesheet" href="css/style.css">
-                <title>マイページ</title>
+    $sql_update = "UPDATE t_user SET session = :session WHERE mcid = :mcid";
+    $update = $pdo->prepare($sql_update);
+    $update->bindValue(':session', $new_session);
+    $update->bindValue(':mcid', $row['mcid']);
+    $update->execute();
 
-                <style>
-                body {
-                    font-family: Arial, sans-serif;
-                    background-color: #f0f0f0;
+    echo '<meta http-equiv="refresh" content="3; url=login_form.php">';
+    exit();
+}
+
+// 表示用データの準備
+$mcid = htmlspecialchars($row['mcid']);  
+$password = htmlspecialchars($row['password']);  
+$never = htmlspecialchars($row['never']); 
+$fpt = htmlspecialchars($row['fpt']); 
+$set_trophy = $row['set_trophy']; // エスケープしない
+$vippt = htmlspecialchars($row['vippt']); 
+$name_span = htmlspecialchars($row['name_span']); 
+?>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>マイページ - Webカジノ</title>
+    <link rel="stylesheet" href="css/style.css">
+    
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --primary-hover: #357abd;
+            --danger: #e74c3c;
+            --danger-hover: #c0392b;
+            --success: #2ecc71;
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-main: #333333;
+            --text-muted: #777777;
+            --border-color: #eaeaea;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 30px auto;
+            padding: 0 15px;
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .page-header h1 {
+            font-size: 28px;
+            margin: 0;
+            color: #2c3e50;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            padding: 25px;
+            margin-bottom: 25px;
+            border: 1px solid var(--border-color);
+        }
+
+        .card h2 {
+            font-size: 20px;
+            margin-top: 0;
+            margin-bottom: 15px;
+            border-bottom: 2px solid var(--bg-color);
+            padding-bottom: 10px;
+            color: #2c3e50;
+        }
+
+        .card h3 {
+            font-size: 18px;
+            margin-top: 0;
+            color: #34495e;
+        }
+
+        /* ユーザーステータス */
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .status-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .status-item span {
+            display: block;
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-bottom: 5px;
+        }
+
+        .status-item strong {
+            font-size: 22px;
+        }
+
+        .text-gold { color: #d4af37; }
+        .text-red { color: #e74c3c; }
+        .text-purple { color: #8e44ad; }
+
+        /* ボタンとリンク */
+        .btn {
+            display: inline-block;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            text-decoration: none;
+            text-align: center;
+            transition: background-color 0.2s;
+            font-weight: bold;
+            box-sizing: border-box;
+        }
+
+        .btn:hover { background-color: var(--primary-hover); }
+        .btn-danger { background-color: var(--danger); }
+        .btn-danger:hover { background-color: var(--danger-hover); }
+        .btn-outline {
+            background-color: transparent;
+            color: var(--primary);
+            border: 2px solid var(--primary);
+        }
+        .btn-outline:hover {
+            background-color: var(--primary);
+            color: white;
+        }
+        .btn-sm { padding: 6px 12px; font-size: 13px; }
+
+        .action-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        /* フォーム */
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+
+        .form-control:focus {
+            border-color: var(--primary);
+            outline: none;
+            box-shadow: 0 0 5px rgba(74, 144, 226, 0.3);
+        }
+
+        /* テーブル */
+        .table-responsive {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+            white-space: nowrap;
+        }
+
+        table th, table td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        table th {
+            background-color: #f8f9fa;
+            color: #2c3e50;
+            font-weight: bold;
+        }
+
+        table tr:last-child td { border-bottom: none; }
+
+        /* ゲームグリッド */
+        .game-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 20px;
+        }
+
+        .game-card {
+            background: #f8f9fa;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .game-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+        }
+
+        .game-card h3 {
+            margin-top: 0;
+            margin-bottom: 10px;
+            font-size: 18px;
+        }
+
+        .game-card p {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 15px;
+            min-height: 40px;
+        }
+
+        .game-card .btn { 
+            width: 100%; 
+            margin-bottom: 8px; 
+            display: block; /* inline-blockからblockに変更して確実に縦に並べる */
+        }
+        
+        /* ユーティリティ */
+        .text-muted { color: var(--text-muted); font-size: 12px; }
+        .mt-3 { margin-top: 15px; }
+        .mb-0 { margin-bottom: 0; }
+        .text-center { text-align: center; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        
+        <div class="page-header">
+            <h1>Webカジノ マイページ</h1>
+            <div>
+                <form action="mypage.php" method="POST" style="display:inline;">
+                    <button type="submit" class="btn btn-outline">更新</button>
+                </form>
+                <a href="index.php" class="btn btn-outline" style="margin-left:10px;">トップへ</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 class="mb-0">《<?php echo $set_trophy; ?>》 <span class="<?php echo $name_span; ?>"><?php echo $mcid; ?></span></h3>
+            <hr style="border:0; border-top:1px solid #eee; margin:15px 0;">
+            
+            <div class="status-grid">
+                <div class="status-item">
+                    <span>所持ネバー</span>
+                    <strong class="text-gold"><?php echo number_format($never); ?> N</strong>
+                </div>
+                <div class="status-item">
+                    <span>所持fpt</span>
+                    <strong class="text-red"><?php echo number_format($fpt); ?> pt</strong>
+                </div>
+                <div class="status-item">
+                    <span>所持VIPpt</span>
+                    <strong class="text-purple"><?php echo number_format($vippt); ?> pt</strong>
+                </div>
+            </div>
+
+            <div class="action-links">
+                <a class="btn btn-outline btn-sm" href="option/namespan_select.php">名前色変更</a>
+                <a class="btn btn-outline btn-sm" href="trophy/trophy_select.php">称号変更</a>
+                <a class="btn btn-outline btn-sm" href="trophy/trophy_shop.php">称号SHOP</a>
+                <a class="btn btn-outline btn-sm" href="fpt_shop/shop_top.php">fpt SHOP</a>
+                <a class="btn btn-outline btn-sm" href="vip_shop/vip_shop.php">VIP SHOP</a>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
+            
+            <div class="card">
+                <h2>入金申請</h2>
+                <p class="text-muted">Neverland RPG ➔ Webカジノ<br>
+                申請後、ゲーム内で<span style="color:#e84393;">fukutan</span>に送金してください。<br>※100,000単位</p>
+                <form method="POST" action="never_pay.php">
+                    <div class="form-group">
+                        <input type="number" class="form-control" min="100000" max="10000000000" step="100000" name="value" required placeholder="入金金額 (例: 100000)">
+                    </div>
+                    <input type="hidden" name="mcid" value="<?php echo $mcid; ?>">
+                    <input type="hidden" name="division" value="入金">
+                    <button type="submit" class="btn" style="width:100%;">申請する</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>出金申請</h2>
+                <p class="text-muted">Webカジノ ➔ Neverland RPG<br>
+                手作業のため反映にお時間をいただきます。<br>※100,000単位</p>
+                <form method="POST" action="never_pay.php">
+                    <div class="form-group">
+                        <input type="number" class="form-control" min="100000" max="10000000000" step="100000" name="value" required placeholder="出金金額 (例: 100000)">
+                    </div>
+                    <input type="hidden" name="mcid" value="<?php echo $mcid; ?>">
+                    <input type="hidden" name="division" value="出金">
+                    <button type="submit" class="btn btn-danger" style="width:100%;">申請する</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>ネバー譲渡</h2>
+                <p class="text-muted">Webカジノ(自分) ➔ Webカジノ(相手)<br>
+                別プレイヤーにネバーを送金します。<br>※100,000単位</p>
+                <form method="POST" action="never_take.php">
+                    <div class="form-group">
+                        <input type="text" class="form-control" name="partner" required placeholder="送金相手のMCID">
+                    </div>
+                    <div class="form-group">
+                        <input type="number" class="form-control" min="100000" max="10000000000" step="100000" name="value" required placeholder="送金金額 (例: 100000)">
+                    </div>
+                    <input type="hidden" name="mcid" value="<?php echo $mcid; ?>">
+                    <button type="submit" class="btn" style="width:100%; background-color:#9b59b6;">送金する</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>ユーザー検索</h2>
+            <p class="text-muted">送金相手のMCIDがうろ覚えの際にご利用ください。</p>
+            <form action="mypage.php" method="POST" style="display:flex; gap:10px;">
+                <input type="text" class="form-control" name="partner" required placeholder="検索したいMCID" style="margin-bottom:0;">
+                <button type="submit" class="btn" style="white-space:nowrap;">検索</button>
+            </form>
+
+            <?php
+            if(isset($_POST['partner'])){
+                echo "<div style='margin-top:20px; padding:15px; background:#f8f9fa; border-radius:8px;'>";
+                echo "<h4 style='margin-top:0; color:var(--primary);'>検索結果: ".htmlspecialchars($_POST['partner'])."</h4>";
+                $percent_check = 0;
+                $id = 0;
+
+                $sql = "SELECT * FROM t_user";
+                $all = $pdo->prepare($sql);
+                $all->execute(); 
+                while ($row = $all->fetch()) {
+                    $id_check = htmlspecialchars($row['id']);
+                    $mcid_check = htmlspecialchars($row['mcid']);
+
+                    similar_text($_POST['partner'], $mcid_check, $percent);
+                    if($percent > $percent_check) {
+                        $percent_check = $percent;
+                        $id = $id_check;
+                    }
                 }
 
-                .wrapper {
-                    max-width: 800px;
-                    margin: 0 auto;
-                    padding: 20px;
-                    background-color: #ffffff;
-                    border: 1px solid #ccc;
+                if($id > 0) {
+                    $sql = "SELECT * FROM t_user WHERE id = :id";
+                    $all = $pdo->prepare($sql);
+                    $all->bindValue(':id', $id);
+                    $all->execute(); 
+            
+                    while ($row = $all->fetch()) {
+                        $partner_mcid = htmlspecialchars($row['mcid']);
+                    }
+                    echo "<p style='color:var(--danger); font-weight:bold;'>最も類似性の高いMCID : [ {$partner_mcid} ]</p>";
                 }
-
-                h1 {
-                    font-size: 24px;
-                    margin-bottom: 20px;
+                
+                echo "<p class='text-muted mb-0'>その他の類似性が高いMCID:</p><ul style='margin-top:5px; padding-left:20px;'>";
+                $sql = "SELECT * FROM t_user";
+                $all = $pdo->prepare($sql);
+                $all->execute(); 
+                while ($row = $all->fetch()) {
+                    $mcid_check = htmlspecialchars($row['mcid']);
+                    similar_text($_POST['partner'], $mcid_check, $percent);
+                    if($percent > 40) {
+                        echo "<li>{$mcid_check}</li>";
+                    }
                 }
+                echo "</ul></div>";
+            }
+            ?>
+        </div>
 
-                h2 {
-                    font-size: 20px;
-                    margin-bottom: 15px;
-                }
+        <div class="card">
+            <h2>未完了の入出金・未返済データ</h2>
+            <p class="text-muted">※貸金受理はPremium権限保有者限定機能です。</p>
+            
+            <div class="table-responsive">
+                <table>  
+                    <tr>
+                        <th>ID</th>
+                        <th>金額</th>
+                        <th>種別/状態</th>
+                        <th>申請時刻</th>
+                        <th>アクション</th>
+                    </tr>
+                
+                <?php
+                    $sql = "SELECT * FROM t_pay WHERE mcid = :mcid ORDER BY id DESC";
+                    $all = $pdo->prepare($sql);
+                    $all->bindValue(':mcid', $mcid);
+                    $all->execute();
 
-                h3 {
-                    font-size: 18px;
-                    margin-bottom: 10px;
-                }
+                    $has_record = false;
+                    while ($row = $all->fetch()) 
+                    {
+                        $pid = htmlspecialchars($row['id']);
+                        $pvalue = htmlspecialchars($row['value']);
+                        $pts = htmlspecialchars($row['ts']);
+                        $pinfo = htmlspecialchars($row['info']);
+                        $pdiv = htmlspecialchars($row['division']);
 
-                hr {
-                    margin: 20px 0;
-                    border: 0;
-                    border-top: 1px solid #ccc;
-                }
-
-                input[type="submit"] {
-                    background-color: #4CAF50;
-                    color: white;
-                    border: none;
-                    padding: 10px 20px;
-                    text-align: center;
-                    text-decoration: none;
-                    display: inline-block;
-                    font-size: 16px;
-                    margin: 10px 0;
-                    cursor: pointer;
-                }
-
-                table {
-                    width: 100%;
-                    border-collapse: collapse;
-                    margin-bottom: 20px;
-                }
-
-                table th, table td {
-                    border: 1px solid #ccc;
-                    padding: 8px;
-                }
-
-                a.link {
-                    display: inline-block;
-                    padding: 8px 16px;
-                    background-color: #337ab7;
-                    color: #fff;
-                    text-decoration: none;
-                    border-radius: 4px;
-                    transition: background-color 0.3s ease;
-                }
-
-                a.link:hover {
-                    background-color: #23527c;
-                }
-            </style>
-            </head>
-            <body>
-                <div class="wrapper">
-                    <h1>マイページ</h1>
-                    <form action="mypage.php?session=<?php echo $session; ?>" method="POST">
-                        <input type="submit" value="更新">
-                    </form>
-                    <hr>
-                    <h3>《<?php echo $set_trophy; ?>》<span class="<?php echo $name_span; ?>"><?php echo $mcid; ?></span></h3>
-                    <br><font color="#E6DC00"><b>所持ネバー : <?php echo number_format($never); ?> N</b></font>
-                    <br><font color="#BE3232"><b>所持fpt : <?php echo number_format($fpt); ?> pt </b></font>
-                    <br><font color="#5555BE"><b>所持VIPpt : <?php echo number_format($vippt); ?> pt </b></font>
-                    <br>
-                    <br><a class="link" href="option/namespan_select.php?session=<?php echo $session; ?>">名前色変更</a>
-                    <br>
-                    <br><a class="link" href="trophy/trophy_select.php?session=<?php echo $session; ?>">称号変更</a>
-                    <br>
-                    <br><a class="link" href="trophy/trophy_shop.php?session=<?php echo $session; ?>">称号SHOP</a>
-                    <br>
-                    <br><a class="link" href="fpt_shop/shop_top.php?session=<?php echo $session; ?>">fpt SHOP</a>
-                    <br>
-                    <br><a class="link" href="vip_shop/vip_shop.php?session=<?php echo $session; ?>">VIP SHOP</a>
-                    <br>
-                    <hr>
-                    <h2>入金申請</h2>
-                    <span class=rainbow><b>Neverland RPG  >>>  Webカジノ</b></span><br>
-                    <p>入金申請を送信後、Neverland RPG内で<font color=#ff33ff>fukutan</font>に<br>
-                    送金して頂ければサイト内に反映されます。<br>
-                    送金の際は<font color=#ff5555>「Webに送金です。」</font>と一声頂けると非常に助かります。</p>
-
-                    <form method="POST" action="never_pay.php">
-                        <dl>
-                        <dt><b>希望する入金額をご記入ください。 ※100,000の倍数のみ入金可能です。</b></dt>
-                        <dd><input type="number" min="100000" max="10000000000" step="100000" name="value" required placeholder="入金金額"></dd>
-                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid; ?>"></dd>
-                        <dd><input type="hidden" name="division" value="入金"></dd>
-                        </dl>
-                        <p><input type="submit" value="申請"></p>
-                    </form>
-                    <hr>
-                    <h2>出金申請</h2>
-                    <span class=rainbow><b>Webカジノ  >>>  Neverland RPG</b></span><br>
-                    <p>出金申請をすると、Webカジノ内のネバーをサーバー内に送ることができます。<br>
-                    送金は全て手作業なので、しばらくお時間を頂く可能性があることをご了承ください。</p>
-
-                    <form method="POST" action="never_pay.php">
-                        <dl>
-                        <dt><b>希望する出金額をご記入ください。 ※100,000の倍数のみ出金可能です。</b></dt>
-                        <dd><input type="number" min="100000" max="10000000000" step="100000" name="value" required placeholder="出金金額"></dd>
-                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid; ?>"></dd>
-                        <dd><input type="hidden" name="division" value="出金"></dd>
-                        </dl>
-                        <p><input type="submit" value="申請"></p>
-                    </form>
-                    <hr>
-                    <h2>ネバー譲渡</h2>
-                    <span class=rainbow><b>Webカジノ(自分)  >>>  Webカジノ(相手)</b></span><br>
-                    <p>自分の所持しているWebカジノ内のネバーを別プレイヤーに譲渡できます。<br>
-                    送りたいプレイヤーのMCIDと送りたい金額を入力して下さい。</p>
-
-                    <form method="POST" action="never_take.php">
-                        <dl>
-                        <dt><b>相手のMCIDを入力して下さい。</b></dt>
-                        <dd><input type="text" name="partner" required placeholder="送金相手MCID"></dd>
-                        <dt><b>希望する送金額をご記入ください。 ※100,000の倍数のみ送金可能です。</b></dt>
-                        <dd><input type="number" min="100000" max="10000000000" step="100000" name="value" required placeholder="出金金額"></dd>
-                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid; ?>"></dd>
-                        </dl>
-                        <p><input type="submit" value="送金"></p>
-                    </form>
-                    <br>
-                    <h3>ユーザー検索</h3>
-                    <p>送りたいプレイヤーのMCIDが正確に分からない時はこちらをご利用ください。<br>
-                    何となくMCIDを入力したらそれっぽい人を表示します。</p>
-                    <form action="mypage.php?session=<?php echo $session; ?>" method="POST">
-                        <dl>
-                        <dt><b>検索したいMCIDを入力して下さい。</b></dt>
-                        <dd><input type="text" name="partner" required placeholder="検索MCID"></dd>
-                        </dl>
-                        <p><input type="submit" value="検索"></p>
-                    </form>
-
-                    <?php
-                    if(isset($_POST['partner'])){
-                        echo "<h3><font color=\"#5555ff\">検索MCID : [".$_POST['partner']."]</font></h3><br>";
-                        $percent_check = 0;
-                        $id = 0;
-
-                        $sql = "SELECT * FROM t_user";
-                        $all = $pdo->prepare($sql);
-                        $all->execute(); 
-                        while ($row = $all->fetch()) {
-                            $id_check = htmlspecialchars($row['id']);
-                            $mcid_check = htmlspecialchars($row['mcid']);
-
-                            similar_text($_POST['partner'], $mcid_check, $percent);
-                            if($percent > $percent_check) {
-                                $percent_check = $percent;
-                                $id = $id_check;
+                        // 0:未完了, 3:貸金中
+                        if($pinfo == 0 || $pinfo == 3)
+                        {
+                            $has_record = true;
+                            echo "<tr>";
+                            echo "<td>#{$pid}</td>";
+                            echo "<td>".number_format($pvalue)." N</td>";
+                            
+                            // 状態表示
+                            echo "<td>";
+                            if($pinfo == 3) {
+                                echo "<span style='color:#f39c12; font-weight:bold;'>貸金未返済</span>";
+                            } else {
+                                if($pdiv == "入金") echo "<span style='color:var(--success); font-weight:bold;'>入金待</span>";
+                                else if($pdiv == "出金") echo "<span style='color:var(--danger); font-weight:bold;'>出金待</span>";
+                                else echo "Error";
                             }
-                        }
-
-                        if($id > 0) {
-                            $sql = "SELECT * FROM t_user WHERE id = :id";
-                            $all = $pdo->prepare($sql);
-                            $all->bindValue(':id', "$id");
-                            $all->execute(); 
-                    
-                            while ($row = $all->fetch()) {
-                                $partner_mcid = htmlspecialchars($row['mcid']);
+                            echo "</td>";
+                            
+                            echo "<td>{$pts}</td>";
+                            
+                            // アクションボタン
+                            echo "<td style='display:flex; gap:5px;'>";
+                            if($pinfo == 0) {
+                                // キャンセルボタン
+                                echo "<form action='pay_cancel.php' method='POST' style='margin:0;'>";
+                                echo "<input type='hidden' name='id' value='{$pid}'>";
+                                echo "<input type='hidden' name='session' value='{$current_session}'>"; // 既存システム維持用
+                                echo "<button type='submit' class='btn btn-danger btn-sm'>取消</button>";
+                                echo "</form>";
+                                
+                                // 受理ボタン(入金のみ)
+                                if($pdiv == "入金") {
+                                    echo "<form action='payment_accept.php' method='POST' style='margin:0;'>";
+                                    echo "<input type='hidden' name='id' value='{$pid}'>";
+                                    echo "<input type='hidden' name='session' value='{$current_session}'>";
+                                    echo "<button type='submit' class='btn btn-outline btn-sm'>貸金</button>";
+                                    echo "</form>";
+                                }
+                            } else if ($pinfo == 3) {
+                                // 返済ボタン
+                                echo "<form action='repayment.php' method='POST' style='margin:0;'>";
+                                echo "<input type='hidden' name='id' value='{$pid}'>";
+                                echo "<input type='hidden' name='session' value='{$current_session}'>";
+                                echo "<button type='submit' class='btn btn-sm' style='background-color:#f39c12;'>返済する</button>";
+                                echo "</form>";
                             }
-                    
-                            echo "<h4><font color=\"#ff5555\">最も類似性の高いMCID : [".$partner_mcid."]</font></h4><br>";
-                        }
-                        echo "その他の類似性の高いMCID<br>";
-                        $sql = "SELECT * FROM t_user";
-                        $all = $pdo->prepare($sql);
-                        $all->execute(); 
-                        while ($row = $all->fetch()) {
-                            $mcid_check = htmlspecialchars($row['mcid']);
-
-                            similar_text($_POST['partner'], $mcid_check, $percent);
-                            if($percent > 40) {
-                                echo "・[".$mcid_check."]<br>";
-                            }
+                            echo "</td></tr>";
                         }
                     }
+                    if(!$has_record) {
+                        echo "<tr><td colspan='5' class='text-center text-muted'>現在、未処理のデータはありません。</td></tr>";
+                    }
                     ?>
-                    <hr>
-                    <h3>未完了の入金・出金申請</h3>
-                    ※貸金受理はPremium権限保有者限定機能です。
-                    <table border="1">  
-                        <tr>
-                            <th>申請ID</th>
-                            <th>金額</th>
-                            <th>入出</th>
-                            <th>申請時刻</th>
-                            <th>キャンセル</th>
-                            <th></th>
-                            <th>貸金受理</th>
-                        </tr>
-                    
-                    <?php
-                        $sql = "SELECT * FROM t_pay WHERE mcid = :mcid";
-                        $all = $pdo->query($sql);
-                        $all->bindValue(':mcid', $mcid);
-                        $all->execute();
-
-                        while ($row = $all->fetch()) 
-                        {
-                            $id= htmlspecialchars($row['id']);
-                            $mcid= htmlspecialchars($row['mcid']);
-                            $value= htmlspecialchars($row['value']);
-                            $ts= htmlspecialchars($row['ts']);
-                            $info= htmlspecialchars($row['info']);
-                            $division= htmlspecialchars($row['division']);
-
-                            if($info == 0)
-                            {
-
-                                ?>
-                                <tr>
-                                    <td><?php echo $id; ?></td>
-                                    <td><?php echo number_format($value); ?> N</td>
-                                
-                                <?php
-                                if($division == "入金")
-                                {
-                                    ?>
-
-                                    <td><font color ="green">入金</font></td>
-                                
-                                    <?php
-                                }
-                                else if($division == "出金")
-                                {
-                                    ?>
-
-                                    <td><font color ="red">出金</font></td>
-                                
-                                    <?php
-                                }
-                                else
-                                {
-                                    ?>
-
-                                    <td><font color ="black">Error</font></td>
-                                
-                                    <?php
-                                }
-                                ?>
-                                <td><?php echo $ts; ?></td>
-                                <form action="pay_cancel.php" method="POST">
-                                    <dd><input type="hidden" name="id" value="<?php echo $id ?>"></dd>
-                                    <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                    <dd><input type="hidden" name="password" value="<?php echo $password ?>"></dd>
-                                    <dd><input type="hidden" name="info" value="2"></dd>
-                                    <dd><input type="hidden" name="session" value="<?php echo $session ?>"></dd>
-                                    <dd><input type="hidden" name="value" value="<?php echo $value ?>"></dd>
-                                    <dd><input type="hidden" name="division" value="<?php echo $division ?>"></dd>
-                                    <td><input type="submit" name="pay_cancel" value="申請取消"></td>
-                                </form>
-                                <td></td>
-                                <?php
-                                if($division == "入金")
-                                {
-                                ?>
-                                <form action="payment_accept.php" method="POST">
-                                    <dd><input type="hidden" name="id" value="<?php echo $id ?>"></dd>
-                                    <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                    <dd><input type="hidden" name="password" value="<?php echo $password ?>"></dd>
-                                    <dd><input type="hidden" name="info" value="2"></dd>
-                                    <dd><input type="hidden" name="session" value="<?php echo $session ?>"></dd>
-                                    <dd><input type="hidden" name="value" value="<?php echo $value ?>"></dd>
-                                    <dd><input type="hidden" name="division" value="<?php echo $division ?>"></dd>
-                                    <td><input type="submit" value="貸金受理"></td>
-                                </form>
-                                <?php
-                                }
-                                else if($division == "出金")
-                                {
-                                    ?>
-
-                                    <td></td>
-                                
-                                    <?php
-                                }
-                                ?>
-                                </tr>
-                                
-
-                                <?php
-                            }
-                        }
-
-                        ?>
-                        </table>
-                    <br>
-                    <hr>
-                    <h3>未返済の貸金申請</h3>
-                    <table border="1">  
-                        <tr>
-                            <th>申請ID</th>
-                            <th>金額</th>
-                            <th>申請時刻</th>
-                            <th>Web内返済</th>
-                        </tr>
-                    
-                    <?php
-                        $sql = "SELECT * FROM t_pay WHERE mcid = :mcid";
-                        $all = $pdo->query($sql);
-                        $all->bindValue(':mcid', $mcid);
-                        $all->execute();
-
-                        while ($row = $all->fetch()) 
-                        {
-                            $id= htmlspecialchars($row['id']);
-                            $mcid= htmlspecialchars($row['mcid']);
-                            $value= htmlspecialchars($row['value']);
-                            $ts= htmlspecialchars($row['ts']);
-                            $info= htmlspecialchars($row['info']);
-                            $division= htmlspecialchars($row['division']);
-
-                            if($info == 3)
-                            {
-
-                                ?>
-                                <tr>
-                                    <td><?php echo $id; ?></td>
-                                    <td><?php echo number_format($value); ?> N</td>
-                                <td><?php echo $ts; ?></td>
-                                <form action="repayment.php" method="POST">
-                                    <dd><input type="hidden" name="id" value="<?php echo $id ?>"></dd>
-                                    <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                    <dd><input type="hidden" name="password" value="<?php echo $password ?>"></dd>
-                                    <dd><input type="hidden" name="info" value="2"></dd>
-                                    <dd><input type="hidden" name="session" value="<?php echo $session ?>"></dd>
-                                    <dd><input type="hidden" name="value" value="<?php echo $value ?>"></dd>
-                                    <dd><input type="hidden" name="division" value="<?php echo $division ?>"></dd>
-                                    <td><input type="submit" name="pay_cancel" value="返済"></td>
-                                </form>
-                                </tr>
-                                
-                                
-
-                                <?php
-                            }
-                        }
-
-                        ?>
-                        </table>
-                    <br>
-                    <hr>
-                    <hr>
-                    <h2><span class="gold">JPガチャ</span></h2>
-                    <p>当選させた誰か一人が夢を見る。<br>
-                    当選確率が低い代わりに当てた時の恩恵が大きいガチャです。<br>
-                    また、当選するまでの「ハマり回数」に応じて賞金の額が大きく変動する為、<br>
-                    定期的なチェックは必須！</p>
-                    
-                    <a class="link" href="jpgt/jpgt_top.php?session=<?php echo $session; ?>">JPガチャページへ</a><font color=#777777> ※1倍レート</font><br><br>
-                    <a class="link" href="jpgt/jpgt_top_o.php?session=<?php echo $session; ?>">JPガチャ[絶]ページへ</a><font color=#777777> ※10倍レート</font>
-                    <br>
-                    <hr>
-                    <hr>
-                    <h2><span class="cute">宝くじ</span></h2>
-                    <p>少額投資で高額当選を狙うならこれ！<br>
-                    宝くじの購入者数に応じて賞金の額も変動するので、<br>
-                    購入者が多すぎて期待値のないくじを買ってしまう心配なし！<br>
-                    当たったら良いな程度で1口いかがでしょうか？</p>
-                    
-                    <a class="link" href="lottery/lottery_top.php?session=<?php echo $session; ?>">宝くじページへ</a>
-                    <br>
-                    <hr>
-                    <hr>
-                    <h2><span class="metal_red">スロット[Re]</span></h2>
-                    <p>みんな大好き、ギャンブルの定番！<br>
-                    特定のボーナス後には、連続でボーナスを獲得できるチャンスが！？<br>
-                    ボーナスの連チャンで大金獲得を目指そう！</p>
-                    
-                    <a class="link" href="slot_re/slot_top.php?session=<?php echo $session; ?>">スロット[Re]ページへ</a><font color=#777777> ※1倍レート</font><br><br>
-                    <a class="link" href="slot_re/slot_top_t.php?session=<?php echo $session; ?>">スロット[Re・改]ページへ</a><font color=#777777> ※4倍レート</font><br><br>
-                    <a class="link" href="slot_re/slot_top_o.php?session=<?php echo $session; ?>">スロット[Re・絶]ページへ</a><font color=#777777> ※10倍レート</font><br>
-                    <!-- <a class="link" href="slot_re/slot_top_v.php?session=<?php echo $session; ?>">スロット[Re・虚]ページへ</a><br> -->
-                    <br>
-                    <hr>
-                    <hr>
-                    <h2><span class="metal_darkpurple">スロット[Curse]</span></h2>
-                    <p>Curse RUSHを上乗せしまくって大量獲得を目指そう！<br>
-                    CZPを貯めて、Curse RUSHへの突入を目指すゲームです。<br>
-                    Curse RUSH中はネバーが増え続ける大チャンス！</p>
-                    
-                    <a class="link" href="slot_curse/slot_top.php?session=<?php echo $session; ?>">スロット[Curse]ページへ</a><font color=#777777> ※1倍レート</font><br><br>
-                    <a class="link" href="slot_curse/slot_top_t.php?session=<?php echo $session; ?>">スロット[Curse・改]ページへ</a><font color=#777777> ※4倍レート</font><br><br>
-                    <a class="link" href="slot_curse/slot_top_o.php?session=<?php echo $session; ?>">スロット[Curse・絶]ページへ</a><font color=#777777> ※10倍レート</font><br>
-                    <br>
-                    <hr>
-                    <hr>
-                    <h2><span class="roar">チャンパチ[ロアー]</span></h2>
-                    <p>あの大人気ゲームがWebカジノにも！<br>
-                    パチンコをテーマにしたギャンブルです。<br>
-                    ロアーはバランスの良い安定したスペックが特徴です。<br>
-                    当選からRUSHを獲得して爆連大金獲得を目指そう！</p>
-                    
-                    <a class="link" href="pachi_roar/roar_top.php?session=<?php echo $session; ?>">チャンパチ[ロアー]ページへ</a><font color=#777777> ※1倍レート</font><br><br>
-                    <a class="link" href="pachi_roar/roar_top_t.php?session=<?php echo $session; ?>">チャンパチ[ロアー・改]ページへ</a><font color=#777777> ※4倍レート</font><br><br>
-                    <a class="link" href="pachi_roar/roar_top_o.php?session=<?php echo $session; ?>">チャンパチ[ロアー・絶]ページへ</a><font color=#777777> ※10倍レート</font><br>
-                    <br>
-                    <hr>
-                    <hr>
-                    <h2><span class="purple">BETゲーム</span></h2>
-                    <p>不定期開催の大会参加型ゲーム！<br>
-                    プレイヤー同士の熱き戦いを観戦して、<br>
-                    誰が優勝するかを予想しよう！<br>
-                    見事的中させたら、掛け金に応じて賞金を獲得！</p>
-                    
-                    <a class="link" href="bet/bet_top.php?session=<?php echo $session; ?>">BETゲームページへ</a>
-                    <br>
-                    <hr>
-                    <hr>
-                    <h2><span class="metal_green">ガチャ</span></h2>
-                    <p>シンプルなガチャです。<br>
-                    ネバーやアイテムなど、様々な物が当選します。<br>
-                    自分が欲しい景品が排出されるガチャを狙おう！</p>
-                    
-                    <a class="link" href="gatya/gatya_top.php?session=<?php echo $session; ?>">ガチャ選択ページへ</a>
-                    <!-- <a class="link" href="#?session=<?php //echo $session; ?>">準備中</a> -->
-                    <br>
-                    <hr>
-                    <hr>
-                    <br>
-                    <hr>
-                    <hr>
-                    
-                <a href="index.php" class="link">
-                トップページへ
-                </a>
+                </table>
             </div>
-        </body>
-        </html>
+        </div>
 
-        <?php
-    }
-
-    else if($count > 1)
-    {
-        echo $count;
-        echo $mcid;
-        echo "重複したセッションを検出しました。<br>修復しますので再ログインをお願い致します。<br>自動で画面が切り替わります。";
-        $_SESSION = array();
-        @session_destroy();
-
-        if (isset($_COOKIE["PHPSESSID"])) {
-        setcookie("PHPSESSID", '', time() - 1800, '/');
-        }
-
-        session_start();   
+        <h2 style="color:#2c3e50; margin: 40px 0 20px; border-left: 5px solid var(--primary); padding-left: 10px;">遊べるゲーム</h2>
         
-        date_default_timezone_set('Asia/Tokyo');
-        ini_set('display_errors',1);
+        <div class="game-grid">
+            <div class="game-card">
+                <h3 style="color:#c0392b;">🎰 スロット[Re]</h3>
+                <p>定番ギャンブル！ボーナス連チャンで大金獲得を目指そう！</p>
+                <a href="slot_re/slot_top.php" class="btn">遊ぶ (1倍)</a>
+                <a href="slot_re/slot_top_t.php" class="btn btn-outline">改 (4倍)</a>
+                <a href="slot_re/slot_top_o.php" class="btn btn-outline" style="color:#e74c3c; border-color:#e74c3c;">絶 (10倍)</a>
+            </div>
 
-        try{
-            $pdo = new PDO('sqlite:user.db');
-        }catch(PDOException $e){
-            die('DB Error');
-        }
+            <!-- <div class="game-card">
+                <h3 style="color:#8e44ad;">👿 スロット[Curse]</h3>
+                <p>Curse RUSHで上乗せしまくれ！CZPを貯めて大チャンス！</p>
+                <a href="slot_curse/slot_top.php" class="btn" style="background-color:#8e44ad;">遊ぶ (1倍)</a>
+                <a href="slot_curse/slot_top_t.php" class="btn btn-outline" style="color:#8e44ad; border-color:#8e44ad;">改 (4倍)</a>
+                <a href="slot_curse/slot_top_o.php" class="btn btn-outline" style="color:#e74c3c; border-color:#e74c3c;">絶 (10倍)</a>
+            </div>
 
-        $session = session_id();
+            <div class="game-card">
+                <h3 style="color:#2980b9;">🎱 チャンパチ[ロアー]</h3>
+                <p>パチンコ風！安定スペックからRUSH獲得で爆連を目指せ！</p>
+                <a href="pachi_roar/roar_top.php" class="btn" style="background-color:#2980b9;">遊ぶ (1倍)</a>
+                <a href="pachi_roar/roar_top_t.php" class="btn btn-outline" style="color:#2980b9; border-color:#2980b9;">改 (4倍)</a>
+                <a href="pachi_roar/roar_top_o.php" class="btn btn-outline" style="color:#e74c3c; border-color:#e74c3c;">絶 (10倍)</a>
+            </div> -->
 
-        $sql = "UPDATE t_user SET session = :session WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':session', $session);
-        $all->bindValue(':mcid', $mcid);
-        $all->execute();
+            <div class="game-card">
+                <h3 style="color:#f39c12;">💎 JPガチャ</h3>
+                <p>確率は低いが恩恵は絶大！ハマり回数で賞金が大きく変動！</p>
+                <a href="jpgt/jpgt_top.php" class="btn" style="background-color:#f39c12;">遊ぶ (1倍)</a>
+                <a href="jpgt/jpgt_top_o.php" class="btn btn-outline" style="color:#e74c3c; border-color:#e74c3c;">絶 (10倍)</a>
+            </div>
 
-        ?>
-        <meta http-equiv="refresh" content=" 3; url=login_form.php">
-        <?php
-    }
+            <!-- <div class="game-card">
+                <h3 style="color:#16a085;">🎟 その他ゲーム</h3>
+                <p>宝くじ、大会予想、シンプルガチャなど盛りだくさん！</p>
+                <a href="lottery/lottery_top.php" class="btn" style="background-color:#16a085;">宝くじ</a>
+                <a href="bet/bet_top.php" class="btn" style="background-color:#34495e;">BETゲーム</a>
+                <a href="gatya/gatya_top.php" class="btn" style="background-color:#27ae60;">シンプルガチャ</a>
+            </div> -->
+        </div>
 
-    else if(isset($_POST["mcid"]))
-    {
-        echo "IDとパスワードが一致しません。<br>自動で画面が切り替わります。";
-        ?>
-        <meta http-equiv="refresh" content=" 3; url=login_form.php">
-        <?php
-    }
-    else if(isset($_GET["session"]))
-    {
-        echo "セッションが期限切れです。<br>自動で画面が切り替わります。";
-        ?>
-        <meta http-equiv="refresh" content=" 3; url=login_form.php">
-        <?php
-    }
-    else
-    {
-        echo "不明なエラーです。<br>自動で画面が切り替わります。";
-        ?>
-        <meta http-equiv="refresh" content=" 3; url=login_form.php">
-        <?php
-    }
+        <div class="text-center" style="margin: 40px 0;">
+            <a href="index.php" class="btn btn-outline">トップページへ戻る</a>
+        </div>
 
-    $pdo  = null;
-?>
+    </div>
+</body>
+</html>

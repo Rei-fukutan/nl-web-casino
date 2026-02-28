@@ -1,177 +1,199 @@
 <?php
+session_start();
 
-ini_set( 'display_errors', 1 ); 
+// 関数ファイルを読み込む
+include '../function/function.php';
 
-    try
-    {     
-        $pdo = new PDO('sqlite:../user.db');
-    }
-    catch (PDOException $e)
-    {
-        die ('DB Error');
-    }   
+ini_set('display_errors', 1);
+date_default_timezone_set('Asia/Tokyo');
 
-if (isset($_GET["session"]))
-    {
-        $session = $_GET["session"]; 
+// 1. ログインチェック
+if (!isset($_SESSION['login_mcid'])) {
+    header('Location: ../login_form.php');
+    exit();
+}
 
-        $sql = "SELECT COUNT(session = '$session' OR NULL) FROM t_user";
-        $all = $pdo->query($sql);
-        $count = $all->fetchColumn();
+try {
+    $pdo = new PDO('sqlite:../user.db');
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    die('DB Error');
+}
 
-        $sql = "SELECT * FROM t_user WHERE session = :session";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':session', "$session");
-        $all->execute(); 
+$mcid = $_SESSION['login_mcid'];
 
-        while ($row = $all->fetch()) {
-            $mcid= htmlspecialchars($row['mcid']);  
-            $password= htmlspecialchars($row['password']);  
-            $never= htmlspecialchars($row['never']); 
-            $set_trophy= $row['set_trophy'];   
-            $name_span= htmlspecialchars($row['name_span']); 
-        }   
+// 2. ユーザーデータの取得
+$stmt = $pdo->prepare("SELECT * FROM t_user WHERE mcid = ?");
+$stmt->execute([$mcid]);
+$user = $stmt->fetch();
 
-    }
+if (!$user) {
+    header('Location: ../login_form.php');
+    exit();
+}
 
-    if($count == 1)
-    {
-        ?>
+// 3. 名前色（namespan）の所有状況を取得
+$stmt_span = $pdo->prepare("SELECT * FROM t_namespan WHERE mcid = ?");
+$stmt_span->execute([$mcid]);
+$spans = $stmt_span->fetch();
 
-        <!DOCTYPE html>
-        <html lang="ja">
-            <head>
-                <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-                <meta http-equiv="X-UA-Compatible" content="IE=edge">
-                <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                <link rel="stylesheet" href="../css/style.css">
-                <title>名前色選択</title>
-            </head>
-            <body>
-                <div class="wrapper">
-                    <h1>名前色選択</h1>
-                    <hr>
-                    <h3>《<?php echo $set_trophy; ?>》<span class="<?php echo $name_span; ?>"><?php echo $mcid; ?></span></h3>
-                    <br>
-                    <br>
-                    <hr>
-                    <h3>選択可能な名前色</h3>
-                    <table border="1">  
-                        <tr>
-                            <th>サンプル</th>
-                            <th>変更</th>
-                        </tr>
-                    
-                    <?php
-                        $sql = "SELECT * FROM t_namespan WHERE mcid = :mcid";
-                        $all = $pdo->query($sql);
-                        $all->bindValue(':mcid', $mcid);
-                        $all->execute();
-
-
-                        while ($row = $all->fetch()) 
-                        {
-                            $namespan_00= htmlspecialchars($row['namespan_00']);
-                            $namespan_01= htmlspecialchars($row['namespan_01']);
-                            $namespan_02= htmlspecialchars($row['namespan_02']);
-                            $namespan_03= htmlspecialchars($row['namespan_03']);
-                            $namespan_04= htmlspecialchars($row['namespan_04']);
-                            $namespan_05= htmlspecialchars($row['namespan_05']);
-                            $namespan_06= htmlspecialchars($row['namespan_06']);
-                            $namespan_07= htmlspecialchars($row['namespan_07']);
-                            $namespan_08= htmlspecialchars($row['namespan_08']);
-                            $namespan_09= htmlspecialchars($row['namespan_09']);
-                            $namespan_10= htmlspecialchars($row['namespan_10']);
-                        }
-
-                            if($namespan_00 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><b><span class="normal"><?php echo $mcid; ?></span></b></td>
-                                    <form action="namespan_update.php" method="POST">
-                                        <dd><input type="hidden" name="namespan" value="normal"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-                            if($namespan_01 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><b><span class="vip"><?php echo $mcid; ?></span></b></td>
-                                    <form action="namespan_update.php" method="POST">
-                                        <dd><input type="hidden" name="namespan" value="vip"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-                            if($namespan_02 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><b><span class="gold"><?php echo $mcid; ?></span></b></td>
-                                    <form action="namespan_update.php" method="POST">
-                                        <dd><input type="hidden" name="namespan" value="gold"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-                            if($namespan_03 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><b><span class="gaming_font"><?php echo $mcid; ?></span></b></td>
-                                    <form action="namespan_update.php" method="POST">
-                                        <dd><input type="hidden" name="namespan" value="gaming_font"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-                        }
-
-                        ?>
-                    
-            
-                <footer class="footer">
-                        <p></p>
-                </footer>
-            </div>
-        </body>
-        </html>
-
-    <?php
-
-    if($count == 1)
-    {
-    }
-
-    else if(isset($_GET["session"]))
-    {
-        echo "セッションが期限切れです。<br>自動で画面が切り替わります。";
-        ?>
-        <meta http-equiv="refresh" content=" 3; url=login_form.php">
-        <?php
-    }
-    else
-    {
-        echo "不明なエラーです。<br>自動で画面が切り替わります。";
-        ?>
-        <meta http-equiv="refresh" content=" 3; url=login_form.php">
-        <?php
-    }
-
-    $pdo  = null;
+// 所有している名前色のリストを定義（データベースの列名と表示名のセット）
+$available_spans = [
+    'namespan_01' => ['class' => 'vip', 'name' => 'VIP'],
+    'namespan_02' => ['class' => 'gold', 'name' => 'ゴールド'],
+    'namespan_03' => ['class' => 'gaming_font', 'name' => 'レインボー'],
+    'namespan_04' => ['class' => 'example', 'name' => 'example'], // 追加の名前色があればここに定義
+    'namespan_05' => ['class' => 'example', 'name' => 'example'], // 追加の名前色があればここに定義
+    'namespan_06' => ['class' => 'example', 'name' => 'example'], // 追加の名前色があればここに定義
+    'namespan_07' => ['class' => 'example', 'name' => 'example'], // 追加の名前色があればここに定義
+    'namespan_08' => ['class' => 'example', 'name' => 'example'], // 追加の名前色があればここに定義
+    'namespan_09' => ['class' => 'example', 'name' => 'example'], // 追加の名前色があればここに定義
+    'namespan_10' => ['class' => 'example', 'name' => 'example'], // 追加の名前色があればここに定義
+];
 ?>
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>名前色変更 - Webカジノ</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --border-color: #eaeaea;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            padding: 30px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 24px;
+            color: #2c3e50;
+            margin-bottom: 20px;
+        }
+
+        .current-status {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+        }
+
+        .color-list {
+            display: grid;
+            gap: 15px;
+        }
+
+        .color-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            transition: background 0.2s;
+        }
+
+        .color-item:hover {
+            background-color: #fafafa;
+        }
+
+        .preview-text {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .btn {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        .btn:hover {
+            opacity: 0.9;
+        }
+
+        .btn-back {
+            display: inline-block;
+            margin-top: 30px;
+            color: #777;
+            text-decoration: none;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h1>名前色の変更</h1>
+            
+            <div class="current-status">
+                <p style="margin: 0; font-size: 14px; color: #777;">現在の表示</p>
+                <div class="preview-text <?php echo htmlspecialchars($user['name_span']); ?>">
+                    <?php echo htmlspecialchars($mcid); ?>
+                </div>
+            </div>
+
+            <div class="color-list">
+                <div class="color-item">
+                    <span class="preview-text" style="color:#333;">デフォルト</span>
+                    <form action="namespan_update.php" method="POST">
+                        <input type="hidden" name="namespan" value="">
+                        <button type="submit" class="btn">適用</button>
+                    </form>
+                </div>
+
+                <?php
+                if ($spans) {
+                    foreach ($available_spans as $key => $info) {
+                        // データベースで「1（所有）」になっているものだけ表示
+                        if (isset($spans[$key]) && $spans[$key] == 1) {
+                            ?>
+                            <div class="color-item">
+                                <span class="preview-text <?php echo $info['class']; ?>">
+                                    <?php echo $info['name']; ?>
+                                </span>
+                                <form action="namespan_update.php" method="POST">
+                                    <input type="hidden" name="namespan" value="<?php echo $info['class']; ?>">
+                                    <button type="submit" class="btn">適用</button>
+                                </form>
+                            </div>
+                            <?php
+                        }
+                    }
+                }
+                ?>
+            </div>
+
+            <a href="../mypage.php" class="btn-back">マイページへ戻る</a>
+        </div>
+    </div>
+</body>
+</html>

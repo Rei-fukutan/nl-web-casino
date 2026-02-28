@@ -1,79 +1,223 @@
 <?php
+session_start();
 
-if(isset($_GET["session"]))
-{
-    ini_set( 'display_errors', 1 ); 
+// 1. ログインチェック（ログインしていない場合は弾く）
+if (!isset($_SESSION['login_mcid'])) {
+    echo "無効なセッションです。<br>自動で画面が切り替わります。";
+    echo '<meta http-equiv="refresh" content="3; url=index.php">';
+    exit();
+}
 
-    try
-    {     
-        $pdo = new PDO('sqlite:user.db');
-    }
-    catch (PDOException $e)
-    {
-        die ('DB Error');
-    }   
-    
-    $session = $_GET["session"];
-    $mcid = $_GET["mcid"];
+ini_set('display_errors', 1); 
+date_default_timezone_set('Asia/Tokyo');
 
-    $sql = "SELECT * FROM t_history WHERE session = :session AND mcid = :mcid";
-    $all = $pdo->prepare($sql);
-    $all->bindValue(':session', "$session");
-    $all->bindValue(':mcid', "$mcid");
-    $all->execute(); 
+try {     
+    $pdo = new PDO('sqlite:user.db');
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    die ('DB Error');
+}   
 
-    while ($row = $all->fetch()) 
-    {
-        $value= htmlspecialchars($row['value']);
-        $ts= htmlspecialchars($row['ts']);
-        $info= htmlspecialchars($row['info']);
-    }   
-    $pdo  = null;
+// サーバー側で管理している現在のセッションIDと、ログイン中のMCIDを取得
+$current_session = session_id();
+$mcid = $_SESSION['login_mcid'];
 
+// このセッションIDとMCIDで行われた最新の取引データ（t_history）を1件取得する
+$sql = "SELECT * FROM t_history WHERE session = :session AND mcid = :mcid ORDER BY ROWID DESC LIMIT 1";
+$stmt = $pdo->prepare($sql);
+$stmt->bindValue(':session', $current_session);
+$stmt->bindValue(':mcid', $mcid);
+$stmt->execute(); 
 
+$row = $stmt->fetch();
 
+if ($row) {
+    $value = (int)$row['value'];
+    $ts = htmlspecialchars($row['ts'], ENT_QUOTES, 'UTF-8');
+    $info = htmlspecialchars($row['info'], ENT_QUOTES, 'UTF-8'); // 受取者MCID
+} else {
+    die('取引データが見つかりません。');
+}
+
+$pdo = null;
 ?>
 <!DOCTYPE html>
 <html lang="ja">
-    <head>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-        <meta http-equiv="X-UA-Compatible" content="IE=edge">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>送金申請 手続き完了</title>
-    </head>
-    <body>
-        <h1>送金申請 手続き完了</h1>
-        <p>送金の手続きを受け付けました。ありがとうございます。<br>
-        以下手続き内容になります。</p>
-        <br>
-        自動で画面が切り替わります。
-        <br>
-        <table border="1">
-            <tr>
-                <th>送金者MCID</th>
-                <th>受取者MCID</th>
-                <th>金額</th>
-                <th>手続き時間</th>
-            </tr>
-            <tr>
-                <td><?php echo $mcid; ?></td>
-                <td><?php echo $info; ?></td>
-                <td><?php echo number_format($value*-1); ?> N</td>
-                <td><?php echo $ts; ?></td>
-            </tr>
-        </table>
-        <meta http-equiv="refresh" content=" 5; url=mypage.php?session=<?php echo $session; ?>">
-    </body>
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>送金完了 - Webカジノ</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --success: #2ecc71;
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-main: #333333;
+            --border-color: #eaeaea;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 600px;
+            width: 90%;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            padding: 40px;
+            text-align: center;
+        }
+
+        .icon-check {
+            width: 60px;
+            height: 60px;
+            background-color: var(--success);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 30px;
+            margin: 0 auto 20px;
+        }
+
+        h1 {
+            font-size: 24px;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        p {
+            color: #777;
+            margin-bottom: 30px;
+        }
+
+        .info-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 30px;
+            text-align: left;
+            background: #f9f9f9;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .info-table th, .info-table td {
+            padding: 15px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .info-table th {
+            color: #777;
+            font-weight: normal;
+            width: 40%;
+        }
+
+        .info-table td {
+            font-weight: bold;
+            color: #333;
+        }
+
+        .info-table tr:last-child th, 
+        .info-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .btn {
+            display: inline-block;
+            background-color: var(--primary);
+            color: white;
+            text-decoration: none;
+            padding: 12px 30px;
+            border-radius: 6px;
+            font-weight: bold;
+            transition: opacity 0.2s;
+        }
+
+        .btn:hover {
+            opacity: 0.8;
+        }
+
+        .auto-back {
+            margin-top: 20px;
+            font-size: 13px;
+            color: #aaa;
+        }
+
+        .loader-bar {
+            height: 4px;
+            width: 100%;
+            background: #eee;
+            margin-top: 15px;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .loader-progress {
+            height: 100%;
+            width: 0%;
+            background: var(--primary);
+            animation: load 5s linear forwards;
+        }
+
+        @keyframes load {
+            to { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="icon-check">✓</div>
+            <h1>譲渡が完了しました</h1>
+            <p>プレイヤーへのネバー譲渡が正常に完了しました。</p>
+
+            <table class="info-table">
+                <tr>
+                    <th>送金者MCID</th>
+                    <td><?php echo htmlspecialchars($mcid, ENT_QUOTES, 'UTF-8'); ?></td>
+                </tr>
+                <tr>
+                    <th>受取者MCID</th>
+                    <td style="color: var(--primary);"><?php echo $info; ?></td>
+                </tr>
+                <tr>
+                    <th>譲渡金額</th>
+                    <td style="color: #d32f2f;"><?php echo number_format(abs($value)); ?> N</td>
+                </tr>
+                <tr>
+                    <th>手続き時間</th>
+                    <td style="font-size: 14px;"><?php echo $ts; ?></td>
+                </tr>
+            </table>
+
+            <a href="mypage.php" class="btn">マイページへ戻る</a>
+            
+            <div class="auto-back">
+                5秒後に自動でマイページに移動します
+                <div class="loader-bar">
+                    <div class="loader-progress"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <meta http-equiv="refresh" content="5; url=mypage.php">
+</body>
 </html>
-<?php
-}
-
-else 
-{
-    echo "無効なセッションです。<br>自動で画面が切り替わります。";
-    ?>
-    <meta http-equiv="refresh" content=" 5; url=index.php">
-    <?php
-}
-
-?>

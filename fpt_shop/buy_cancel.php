@@ -1,51 +1,94 @@
 <?php
+session_start();
+
+// 関数ファイルを読み込む
 include '../function/function.php';
-    ini_set('display_errors',1);
 
-    try{
-        $pdo = new PDO('sqlite:../user.db');
-    }catch(PDOException $e){
-        die('DB Error');
-    }
+ini_set('display_errors', 1);
+date_default_timezone_set('Asia/Tokyo');
 
-    $id= $_POST["id"];
+// 1. ログインチェック
+if (!isset($_SESSION['login_mcid'])) {
+    header('Location: ../login_form.php');
+    exit();
+}
 
-    $sql = "SELECT * FROM t_buy WHERE id = :id";
-    $all = $pdo->query($sql);
-    $all->bindValue(':id', $id);
-    $all->execute();
+try {
+    $pdo = new PDO('sqlite:../user.db');
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+} catch(PDOException $e) {
+    die('DB Error');
+}
 
-    while ($row = $all->fetch()) 
-    {
-        $mcid= htmlspecialchars($row['mcid']);
-        $value= htmlspecialchars($row['value']);
-        $info= htmlspecialchars($row['info']);
-    }
+// 2. データの受け取り
+$mcid = $_SESSION['login_mcid']; // POSTではなくセッションから取得（他人のキャンセルを防止）
+$id = $_POST["id"] ?? '';
+$ts = date("Y/m/d H:i:s");
+$ip = $_SERVER["REMOTE_ADDR"];
+$current_session = session_id();
 
+if (empty($id)) {
+    die('不正なリクエストです。');
+}
+
+try {
+    // 3. トランザクション開始（返金とステータス変更の不整合を防ぐ）
+    $pdo->beginTransaction();
+
+    // 4. キャンセル対象の申請データを取得
+    // WHERE句に mcid = :mcid を追加し、他人の申請を絶対に操作できないようにする
+    $sql = "SELECT * FROM t_buy WHERE id = :id AND mcid = :mcid";
+    $stmt = $pdo->prepare($sql);
+    $stmt->bindValue(':id', $id);
+    $stmt->bindValue(':mcid', $mcid);
+    $stmt->execute();
     
-    $session = sessionUpdate($mcid,$pdo);
+    $row = $stmt->fetch();
 
-    if($info != 0) {
-        $url = 'already.php?session='.$session;
-        header('Location: '.$url);
-        exit;
+    if (!$row) {
+        $pdo->rollBack();
+        die('指定された申請データが見つかりません。');
     }
-    elseif($info == 0) {
-        $sql = "UPDATE t_buy SET info = 2 WHERE id = :id";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':id', $id);
-        $all->execute();
 
-        $value = $value * -1;
+    $info = $row['info'];
+    $value = (int)$row['value']; // 支払った金額（マイナスの値）
 
-        $ts = date("Y/m/d H:i:s");
-        $ip = $_SERVER["REMOTE_ADDR"] ;
+    // 5. ステータスチェック (0: 未処理 のみキャンセル可能)
+    if ($info != 0) {
+        $pdo->rollBack();
+        // すでに処理済み、またはキャンセル済みの場合はエラー画面へ
+        header('Location: ../already.php'); 
+        exit();
+    }
 
-        fptUpdate($mcid,$value,$ts,$ip,"SHOP CANCEL",$session,$pdo);
+    // 6. 申請ステータスを「2（キャンセル）」に更新
+    $sql_update = "UPDATE t_buy SET info = 2 WHERE id = :id";
+    $stmt_update = $pdo->prepare($sql_update);
+    $stmt_update->bindValue(':id', $id);
+    $stmt_update->execute();
 
-        $url = 'shop_top.php?session='.$session;
+    // 7. fptの返金処理
+    // t_buy の value はマイナスなので、絶対値（abs）を使ってプラスの返金額に変換する
+    $refund_fpt = abs($value); 
+    
+    // function.php の fptUpdate を使用して、返金と履歴保存を同時に行う
+    fptUpdate($mcid, $refund_fpt, $ts, $ip, "SHOP CANCEL", $current_session, $pdo);
 
-        header('Location: '.$url);
-    }   
+    // 8. セッションIDの更新
+    sessionUpdate($mcid, $pdo);
 
+    // すべて成功したら確定
+    $pdo->commit();
+
+    // ショップトップページへ戻る（URLから ?session=... を削除）
+    header('Location: shop_top.php');
+    exit();
+
+} catch (Exception $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    die('キャンセル処理中にエラーが発生しました。');
+}
 ?>

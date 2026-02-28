@@ -1,224 +1,94 @@
-
 <?php
+session_start();
+
+// 関数ファイルを読み込む
 include '../function/function.php';
 
-try{
+ini_set('display_errors', 1);
+date_default_timezone_set('Asia/Tokyo');
+
+// 1. ログインチェック
+if (!isset($_SESSION['login_mcid'])) {
+    header('Location: ../login_form.php');
+    exit();
+}
+
+try {
     $pdo = new PDO('sqlite:../user.db');
-}catch(PDOException $e){
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+} catch(PDOException $e) {
     die('DB Error');
 }
 
-$mcid= $_POST["mcid"];
-$value= $_POST["value"];
-$info= $_POST["info"];
-$change_trophy= $_POST["change_trophy"];
+// 2. データの受け取り
+$mcid = $_SESSION['login_mcid']; // POSTではなくセッションから特定（なりすまし防止）
+$value = (int)($_POST["value"] ?? 0); // 価格（マイナスの値で送られてきます）
+$info = $_POST["info"] ?? ''; // 称号名
+$change_trophy = $_POST["change_trophy"] ?? ''; // trophy_100000 などのID
+$ts = date("Y/m/d H:i:s");
+$ip = $_SERVER["REMOTE_ADDR"];
+$current_session = session_id();
 
-$sql = "SELECT * FROM t_user WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':mcid', "$mcid");
-        $all->execute(); 
-
-        while ($row = $all->fetch()) {
-            $never= htmlspecialchars($row['never']); 
-            $set_trophy= $row['set_trophy']; 
-        }   
-
-        $session = sessionUpdate($mcid,$pdo);
-
-if($never < ($value*-1))
-{
-    $url = 'shortage.php?session='.$session;
-    header('Location: '.$url);
-    exit;
+// 3. 対象の称号カラム名のバリデーション（セキュリティ強化）
+// 送られてきた文字列が「trophy_」に続く「数字6桁」であるかを厳密にチェックします。
+// これにより、SQLインジェクションや不正なカラム名でのアクセスを100%防ぎます。
+if (!preg_match('/^trophy_\d{6}$/', $change_trophy)) {
+    die('不正なリクエストです。');
 }
-else
-{
-    $set = 1;
 
-    $ts = date("Y/m/d H:i:s");
-    $ip = $_SERVER["REMOTE_ADDR"] ;
+try {
+    // 4. トランザクション開始（お金と称号の不整合を防ぐ）
+    $pdo->beginTransaction();
 
-    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE,PDO::FETCH_ASSOC);
-    $division = "Trophy";
+    // 自分の残高確認 (function.php の関数を使用)
+    $never = neverSelect($mcid, $pdo);
 
-    neverUpdate($mcid,$value,$ts,$ip,$division,$info,$session,$pdo);
-    
+    // $value はマイナスで送られてくるため、絶対値（abs）に変換して所持金と比較
+    $cost = abs($value);
 
-    if($change_trophy === "trophy_100000")
-    {
-        $sql = "UPDATE t_trophy SET trophy_100000 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_100001")
-    {
-        $sql = "UPDATE t_trophy SET trophy_100001 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_100002")
-    {
-        $sql = "UPDATE t_trophy SET trophy_100002 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_100003")
-    {
-        $sql = "UPDATE t_trophy SET trophy_100003 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_200000")
-    {
-        $sql = "UPDATE t_trophy SET trophy_200000 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_200001")
-    {
-        $sql = "UPDATE t_trophy SET trophy_200001 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_200002")
-    {
-        $sql = "UPDATE t_trophy SET trophy_200002 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_200003")
-    {
-        $sql = "UPDATE t_trophy SET trophy_200003 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_300000")
-    {
-        $sql = "UPDATE t_trophy SET trophy_300000 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_300001")
-    {
-        $sql = "UPDATE t_trophy SET trophy_300001 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_300002")
-    {
-        $sql = "UPDATE t_trophy SET trophy_300002 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_300003")
-    {
-        $sql = "UPDATE t_trophy SET trophy_300003 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_400000")
-    {
-        $sql = "UPDATE t_trophy SET trophy_400000 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_400001")
-    {
-        $sql = "UPDATE t_trophy SET trophy_400001 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_400002")
-    {
-        $sql = "UPDATE t_trophy SET trophy_400002 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_400003")
-    {
-        $sql = "UPDATE t_trophy SET trophy_400003 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_500000")
-    {
-        $sql = "UPDATE t_trophy SET trophy_500000 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_500001")
-    {
-        $sql = "UPDATE t_trophy SET trophy_500001 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_500002")
-    {
-        $sql = "UPDATE t_trophy SET trophy_500002 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_500003")
-    {
-        $sql = "UPDATE t_trophy SET trophy_500003 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_500004")
-    {
-        $sql = "UPDATE t_trophy SET trophy_500004 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_500005")
-    {
-        $sql = "UPDATE t_trophy SET trophy_500005 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_500006")
-    {
-        $sql = "UPDATE t_trophy SET trophy_500006 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_500007")
-    {
-        $sql = "UPDATE t_trophy SET trophy_500007 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_500008")
-    {
-        $sql = "UPDATE t_trophy SET trophy_500008 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_500009")
-    {
-        $sql = "UPDATE t_trophy SET trophy_500009 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_600000")
-    {
-        $sql = "UPDATE t_trophy SET trophy_600000 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_600001")
-    {
-        $sql = "UPDATE t_trophy SET trophy_600001 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_600002")
-    {
-        $sql = "UPDATE t_trophy SET trophy_600002 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_600003")
-    {
-        $sql = "UPDATE t_trophy SET trophy_600003 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_700000")
-    {
-        $sql = "UPDATE t_trophy SET trophy_700000 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_700001")
-    {
-        $sql = "UPDATE t_trophy SET trophy_700001 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_700002")
-    {
-        $sql = "UPDATE t_trophy SET trophy_700002 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_700003")
-    {
-        $sql = "UPDATE t_trophy SET trophy_700003 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_800000")
-    {
-        $sql = "UPDATE t_trophy SET trophy_800000 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_800001")
-    {
-        $sql = "UPDATE t_trophy SET trophy_800001 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_800002")
-    {
-        $sql = "UPDATE t_trophy SET trophy_800002 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_800003")
-    {
-        $sql = "UPDATE t_trophy SET trophy_800003 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_900000")
-    {
-        $sql = "UPDATE t_trophy SET trophy_900000 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_900001")
-    {
-        $sql = "UPDATE t_trophy SET trophy_900001 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_900002")
-    {
-        $sql = "UPDATE t_trophy SET trophy_900002 = :set WHERE mcid = :mcid";
-    }
-    else if($change_trophy === "trophy_900003")
-    {
-        $sql = "UPDATE t_trophy SET trophy_900003 = :set WHERE mcid = :mcid";
+    if ($never < $cost) {
+        $pdo->rollBack();
+        header('Location: ../shortage.php'); // 残高不足エラーページへ
+        exit();
     }
 
-    $all = $pdo->prepare($sql);
-    $all->bindValue(':set', $set);
-    $all->bindValue(':mcid', $mcid);
-    $all->execute();
+    // 5. すでに購入済みかどうかの確認
+    $stmt_check = $pdo->prepare("SELECT * FROM t_trophy WHERE mcid = ?");
+    $stmt_check->execute([$mcid]);
+    $trophies = $stmt_check->fetch();
 
-    $url = 'buy_comp.php?session='.$session;
-    header('Location: '.$url);
+    // 購入しようとしている称号のフラグが既に「1（所有）」の場合はエラー
+    if (!$trophies || $trophies[$change_trophy] == 1) {
+        $pdo->rollBack();
+        die('既に所有しているか、購入できない称号です。');
+    }
+
+    // 6. ネバーの減算と履歴の保存 (function.php の関数を使用)
+    // $value はマイナスの値なので、そのまま渡せば引き算処理されます
+    neverUpdate($mcid, $value, $ts, $ip, 'Trophy', $info, $current_session, $pdo);
+
+    // 7. 称号の付与（フラグを1にする）
+    // バリデーション済みの安全な $change_trophy を直接SQLに組み込みます
+    $sql_update = "UPDATE t_trophy SET {$change_trophy} = 1 WHERE mcid = :mcid";
+    $stmt_update = $pdo->prepare($sql_update);
+    $stmt_update->bindValue(':mcid', $mcid);
+    $stmt_update->execute();
+
+    // セッションIDの更新
+    sessionUpdate($mcid, $pdo);
+
+    // すべて成功したら確定
+    $pdo->commit();
+
+    // 完了ページへ（URLからsessionを削除）
+    header('Location: buy_comp.php');
+    exit();
+
+} catch (Exception $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    die('購入処理中にエラーが発生しました。');
 }
 ?>

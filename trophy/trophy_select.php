@@ -1,511 +1,227 @@
 <?php
-
-ini_set( 'display_errors', 1 ); 
-
-    try
-    {     
-        $pdo = new PDO('sqlite:../user.db');
-    }
-    catch (PDOException $e)
-    {
-        die ('DB Error');
-    }   
-
-if (isset($_GET["session"]))
-    {
-        $session = $_GET["session"]; 
-
-        $sql = "SELECT COUNT(session = '$session' OR NULL) FROM t_user";
-        $all = $pdo->query($sql);
-        $count = $all->fetchColumn();
-
-        $sql = "SELECT * FROM t_user WHERE session = :session";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':session', "$session");
-        $all->execute(); 
-
-        while ($row = $all->fetch()) {
-            $mcid= htmlspecialchars($row['mcid']);  
-            $password= htmlspecialchars($row['password']);  
-            $never= htmlspecialchars($row['never']); 
-            $set_trophy= $row['set_trophy'];   
-            $name_span= htmlspecialchars($row['name_span']); 
-        }   
-
-    }
-
-    if($count == 1)
-    {
-        ?>
-
-        <!DOCTYPE html>
-        <html lang="ja">
-            <head>
-                <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-                <meta http-equiv="X-UA-Compatible" content="IE=edge">
-                <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                <link rel="stylesheet" href="../css/style.css">
-                <title>称号選択</title>
-            </head>
-            <body>
-                <div class="wrapper">
-                    <h1>称号選択</h1>
-                    <hr>
-                    <h3>《<?php echo $set_trophy; ?>》<span class="<?php echo $name_span; ?>"><?php echo $mcid; ?></span></h3>
-                    <br>
-                    <br>
-                    <hr>
-                    <h3>選択可能な称号</h3>
-                    <table border="1">  
-                        <tr>
-                            <th>称号名</th>
-                            <th>変更</th>
-                        </tr>
-                    
-                    <?php
-                        $sql = "SELECT * FROM t_trophy WHERE mcid = :mcid";
-                        $all = $pdo->query($sql);
-                        $all->bindValue(':mcid', $mcid);
-                        $all->execute();
-
-
-                        while ($row = $all->fetch()) 
-                        {
-                            $trophy_100000= htmlspecialchars($row['trophy_100000']);
-                            $trophy_100001= htmlspecialchars($row['trophy_100001']);
-                            $trophy_100002= htmlspecialchars($row['trophy_100002']);
-                            $trophy_100003= htmlspecialchars($row['trophy_100003']);
-                            $trophy_200000= htmlspecialchars($row['trophy_200000']);
-                            $trophy_200001= htmlspecialchars($row['trophy_200001']);
-                            $trophy_200002= htmlspecialchars($row['trophy_200002']);
-                            $trophy_200003= htmlspecialchars($row['trophy_200003']);
-                            $trophy_300000= htmlspecialchars($row['trophy_300000']);
-                            $trophy_300001= htmlspecialchars($row['trophy_300001']);
-                            $trophy_300002= htmlspecialchars($row['trophy_300002']);
-                            $trophy_300003= htmlspecialchars($row['trophy_300003']);
-                            $trophy_400000= htmlspecialchars($row['trophy_400000']);
-                            $trophy_400001= htmlspecialchars($row['trophy_400001']);
-                            $trophy_400002= htmlspecialchars($row['trophy_400002']);
-                            $trophy_400003= htmlspecialchars($row['trophy_400003']);
-                            $trophy_500000= htmlspecialchars($row['trophy_500000']);
-                            $trophy_500001= htmlspecialchars($row['trophy_500001']);
-                            $trophy_500002= htmlspecialchars($row['trophy_500002']);
-                            $trophy_500003= htmlspecialchars($row['trophy_500003']);
-                            $trophy_500004= htmlspecialchars($row['trophy_500004']);
-                            $trophy_500005= htmlspecialchars($row['trophy_500005']);
-                            $trophy_500006= htmlspecialchars($row['trophy_500006']);
-                            $trophy_500007= htmlspecialchars($row['trophy_500007']);
-                            $trophy_500008= htmlspecialchars($row['trophy_500008']);
-                            $trophy_500009= htmlspecialchars($row['trophy_500009']);
-                            $trophy_600000= htmlspecialchars($row['trophy_600000']);
-                            $trophy_600001= htmlspecialchars($row['trophy_600001']);
-                            $trophy_600002= htmlspecialchars($row['trophy_600002']);
-                            $trophy_600003= htmlspecialchars($row['trophy_600003']);
-                            $trophy_700000= htmlspecialchars($row['trophy_700000']);
-                            $trophy_700001= htmlspecialchars($row['trophy_700001']);
-                            $trophy_700002= htmlspecialchars($row['trophy_700002']);
-                            $trophy_700003= htmlspecialchars($row['trophy_700003']);
-                            $trophy_800000= htmlspecialchars($row['trophy_800000']);
-                            $trophy_800001= htmlspecialchars($row['trophy_800001']);
-                            $trophy_800002= htmlspecialchars($row['trophy_800002']);
-                            $trophy_800003= htmlspecialchars($row['trophy_800003']);
-                            $trophy_900000= htmlspecialchars($row['trophy_900000']);
-                            $trophy_900001= htmlspecialchars($row['trophy_900001']);
-                            $trophy_900002= htmlspecialchars($row['trophy_900002']);
-                            $trophy_900003= htmlspecialchars($row['trophy_900003']);
-                        }
-
-                            if($trophy_100000 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td>新人</td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="新人"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_100001 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><font color="#ff44ff">Idea Suppoter</font></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<font color=&quot;#ff44ff&quot;>Idea Suppoter</font>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_100002 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><font color="#22ff22">先行プレイヤー</font></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<font color=&quot;#22ff22&quot;>先行プレイヤー</font>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_200000 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td>ギャンブラー</td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="ギャンブラー"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_300000 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="cold"><b>S JP</b></span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;cold&quot;><b>S JP</b></span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_300001 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="hot"><b>L JP</b></span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;hot&quot;><b>L JP</b></span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_300002 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="gold"><b>JPの支配者</b></span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;gold&quot;><b>JPの支配者</b></span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_400000 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="gold"><b>一等星</b></span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;gold&quot;><b>一等星</b></span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_500000 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="purple"><b>Void</b></span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;purple&quot;><b>Void</b></span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_500004 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="purple"><b>Out Void</b></span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;purple&quot;><b>Out Void</b></span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_500001 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="metal_purple"><b>True Void</b></span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;metal_purple&quot;><b>True Void</b></span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_500002 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="metal_darkpurple"><b>我に従え</b></span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;metal_darkpurple&quot;><b>我に従え</b></span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_500005 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="metal_darkpurple"><b>オレンジ君</b></span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;metal_darkpurple&quot;><b>オレンジ君</b></span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_500003 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="gaming_font"><b>絶対遵守</b></span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;gaming_font&quot;>絶対遵守</span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_600000 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="roar">逃げちゃダメだ</span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;roar&quot;>逃げちゃダメだ</span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_600002 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="roar">あんたバカァ？</span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;roar&quot;>あんたバカァ？</span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_600001 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="gaming_font">未来への咆哮</span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;gaming_font&quot;>未来への咆哮</span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_700000 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="gold"><b>50億円欲しい！</b></span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;gold&quot;><b>50億円欲しい！</b></span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_700001 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="metal_purple">マナサプライヤー</span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;metal_purple&quot;>マナサプライヤー</span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_700002 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="metal_red">一石三鳥</span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;metal_red&quot;>一石三鳥</span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_900000 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="rainbowanimation"><b>Administrator</b></span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;rainbowanimation&quot;><b>Administrator</b></span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_900001 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="vip"><b>VIP</b></span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;vip&quot;><b>VIP</b></span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_900002 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="gold"><b>Premium</b></span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;gold&quot;><b>Premium</b></span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-
-                            if($trophy_900003 == 1)
-                            {
-                                ?>
-                                <tr>
-                                    <td><span class="gaming_font"><b>諭吉の一撃</b></span></td>
-                                    <form action="trophy_update.php" method="POST">
-                                        <dd><input type="hidden" name="trophy" value="<span class=&quot;gaming_font&quot;><b>諭吉の一撃</b></span>"></dd>
-                                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                                        <td><input type="submit" name="update" value="変更"></td>
-                                    </form>
-                                </tr>
-
-                                <?php
-                            }
-                        }
-
-                        ?>
-                    
-            
-                <footer class="footer">
-                        <p></p>
-                </footer>
-            </div>
-        </body>
-        </html>
-
-    <?php
-
-    if($count == 1)
-    {
-    }
-
-    else if(isset($_GET["session"]))
-    {
-        echo "セッションが期限切れです。<br>自動で画面が切り替わります。";
-        ?>
-        <meta http-equiv="refresh" content=" 3; url=login_form.php">
-        <?php
-    }
-    else
-    {
-        echo "不明なエラーです。<br>自動で画面が切り替わります。";
-        ?>
-        <meta http-equiv="refresh" content=" 3; url=login_form.php">
-        <?php
-    }
-
-    $pdo  = null;
+session_start();
+
+ini_set('display_errors', 1);
+date_default_timezone_set('Asia/Tokyo');
+
+// 1. ログインチェック
+if (!isset($_SESSION['login_mcid'])) {
+    header('Location: ../login_form.php');
+    exit();
+}
+
+try {
+    $pdo = new PDO('sqlite:../user.db');
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    die('DB Error');
+}
+
+$mcid_session = $_SESSION['login_mcid'];
+
+// 2. ユーザーデータの取得
+$stmt = $pdo->prepare("SELECT * FROM t_user WHERE mcid = :mcid");
+$stmt->bindValue(':mcid', $mcid_session);
+$stmt->execute();
+$user = $stmt->fetch();
+
+if (!$user) {
+    header('Location: ../login_form.php');
+    exit();
+}
+
+$mcid = htmlspecialchars($user['mcid'], ENT_QUOTES, 'UTF-8');
+$set_trophy = $user['set_trophy']; // HTMLタグを含むためエスケープしない
+$name_span = htmlspecialchars($user['name_span'], ENT_QUOTES, 'UTF-8');
+
+// 3. 称号の所有状況を取得
+$stmt_t = $pdo->prepare("SELECT * FROM t_trophy WHERE mcid = :mcid");
+$stmt_t->bindValue(':mcid', $mcid_session);
+$stmt_t->execute();
+$trophies = $stmt_t->fetch();
+
+// 4. 所有可能な称号の定義リスト
+// 'カラム名' => '実際に表示・保存されるHTMLタグ'
+$available_trophies = [
+    'trophy_100000' => '新人',
+    'trophy_100001' => '<font color="#ff44ff">Idea Suppoter</font>',
+    'trophy_100002' => '<font color="#22ff22">先行プレイヤー</font>',
+    'trophy_200000' => 'ギャンブラー',
+    'trophy_300000' => '<span class="cold"><b>S JP</b></span>',
+    'trophy_300001' => '<span class="hot"><b>L JP</b></span>',
+    'trophy_300002' => '<span class="gold"><b>JPの支配者</b></span>',
+    'trophy_400000' => '<span class="gold"><b>一等星</b></span>',
+    'trophy_500000' => '<span class="purple"><b>Void</b></span>',
+    'trophy_500004' => '<span class="purple"><b>Out Void</b></span>',
+    'trophy_500001' => '<span class="metal_purple"><b>True Void</b></span>',
+    'trophy_500002' => '<span class="metal_darkpurple"><b>我に従え</b></span>',
+    'trophy_500005' => '<span class="metal_darkpurple"><b>オレンジ君</b></span>',
+    'trophy_500003' => '<span class="gaming_font">絶対遵守</span>',
+    'trophy_600000' => '<span class="roar">逃げちゃダメだ</span>',
+    'trophy_600002' => '<span class="roar">あんたバカァ？</span>',
+    'trophy_600001' => '<span class="gaming_font">未来への咆哮</span>',
+    'trophy_700000' => '<span class="gold"><b>50億円欲しい！</b></span>',
+    'trophy_700001' => '<span class="metal_purple">マナサプライヤー</span>',
+    'trophy_700002' => '<span class="metal_red">一石三鳥</span>',
+    'trophy_800000' => '<font color="#BE3232">FPT</font>',
+    'trophy_900000' => '<span class="rainbowanimation"><b>Administrator</b></span>',
+    'trophy_900001' => '<span class="vip"><b>VIP</b></span>',
+    'trophy_900002' => '<span class="gold"><b>Premium</b></span>',
+    'trophy_900003' => '<span class="gaming_font"><b>諭吉の一撃</b></span>'
+];
 ?>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>称号選択 - Webカジノ</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --border-color: #eaeaea;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            padding: 30px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 24px;
+            color: #2c3e50;
+            margin-bottom: 20px;
+        }
+
+        .current-status {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+        }
+
+        .current-status p {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            color: #777;
+        }
+
+        .preview-text {
+            font-size: 20px;
+        }
+
+        .trophy-list {
+            display: grid;
+            gap: 15px;
+        }
+
+        .trophy-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            background-color: #fff;
+            transition: background 0.2s;
+        }
+
+        .trophy-item:hover {
+            background-color: #fafafa;
+        }
+
+        .btn {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            text-decoration: none;
+            transition: opacity 0.2s;
+        }
+
+        .btn:hover {
+            opacity: 0.9;
+        }
+
+        .btn-back {
+            display: inline-block;
+            margin-top: 30px;
+            color: #777;
+            text-decoration: none;
+            font-size: 14px;
+        }
+
+        .btn-back:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h1>称号の変更</h1>
+            
+            <div class="current-status">
+                <p>現在の表示</p>
+                <div class="preview-text">
+                    《<?php echo $set_trophy; ?>》<span class="<?php echo $name_span; ?>"><?php echo $mcid; ?></span>
+                </div>
+            </div>
+
+            <h3 style="color: #2c3e50; font-size: 18px; margin-bottom: 15px; text-align: left;">選択可能な称号</h3>
+            
+            <div class="trophy-list">
+                <?php
+                if ($trophies) {
+                    $has_trophy = false;
+                    foreach ($available_trophies as $key => $html_value) {
+                        // データベースで「1（所有済み・装備可能）」になっている称号だけ表示
+                        if (isset($trophies[$key]) && $trophies[$key] == 1) {
+                            $has_trophy = true;
+                            ?>
+                            <div class="trophy-item">
+                                <span class="preview-text">
+                                    <?php echo $html_value; ?>
+                                </span>
+                                <form action="trophy_update.php" method="POST" style="margin: 0;">
+                                    <input type="hidden" name="trophy" value="<?php echo htmlspecialchars($html_value, ENT_QUOTES, 'UTF-8'); ?>">
+                                    <button type="submit" class="btn">変更</button>
+                                </form>
+                            </div>
+                            <?php
+                        }
+                    }
+                    if (!$has_trophy) {
+                        echo '<p style="color:#777;">現在変更できる称号がありません。</p>';
+                    }
+                }
+                ?>
+            </div>
+
+            <a href="../mypage.php" class="btn-back">マイページへ戻る</a>
+        </div>
+    </div>
+</body>
+</html>

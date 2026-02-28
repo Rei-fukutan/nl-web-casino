@@ -1,15 +1,16 @@
 <?php
 
-function sessionUpdate($mcid,$pdo) {
-    @session_destroy();
-
-    if (isset($_COOKIE["PHPSESSID"])) {
-    setcookie("PHPSESSID", '', time() - 1800, '/');
+function sessionUpdate($mcid, $pdo) {
+    // セッションがまだ開始されていなければ開始する
+    if (session_status() == PHP_SESSION_NONE) {
+        session_start();
     }
-
-    session_start();   
+    
+    // ※ @session_destroy(); はログイン状態が消えるため削除しました！
+    
     $session = session_id();
 
+    // データベースのセッション情報を更新
     $sql = "UPDATE t_user SET session = :session WHERE mcid = :mcid";
     $all = $pdo->prepare($sql);
     $all->bindValue(':session', $session);
@@ -19,175 +20,142 @@ function sessionUpdate($mcid,$pdo) {
     return $session;
 }
 
-function neverSelect($mcid,$pdo) {
-    $sql = "SELECT * FROM t_user WHERE mcid = :mcid";
+function neverSelect($mcid, $pdo) {
+    $sql = "SELECT never FROM t_user WHERE mcid = :mcid";
     $all = $pdo->prepare($sql);
-    $all->bindValue(':mcid', "$mcid");
+    $all->bindValue(':mcid', $mcid);
     $all->execute(); 
 
-    while ($row = $all->fetch()) {
-        $never= htmlspecialchars($row['never']);
-    }   
-
-    return $never;
+    $row = $all->fetch(PDO::FETCH_ASSOC);
+    return $row ? $row['never'] : 0;
 }
 
-function caratSelect($mcid,$pdo) {
-    $sql = "SELECT * FROM t_user WHERE mcid = :mcid";
+function caratSelect($mcid, $pdo) {
+    $sql = "SELECT carat FROM t_user WHERE mcid = :mcid";
     $all = $pdo->prepare($sql);
-    $all->bindValue(':mcid', "$mcid");
+    $all->bindValue(':mcid', $mcid);
     $all->execute(); 
 
-    while ($row = $all->fetch()) {
-        $carat= htmlspecialchars($row['carat']);
-    }   
-
-    return $carat;
+    $row = $all->fetch(PDO::FETCH_ASSOC);
+    return $row ? $row['carat'] : 0;
 }
 
-function fptSelect($mcid,$pdo) {
-    $sql = "SELECT * FROM t_user WHERE mcid = :mcid";
+function fptSelect($mcid, $pdo) {
+    $sql = "SELECT fpt FROM t_user WHERE mcid = :mcid";
     $all = $pdo->prepare($sql);
-    $all->bindValue(':mcid', "$mcid");
+    $all->bindValue(':mcid', $mcid);
     $all->execute(); 
 
-    while ($row = $all->fetch()) {
-        $fpt= htmlspecialchars($row['fpt']);
-    }   
-
-    return $fpt;
+    $row = $all->fetch(PDO::FETCH_ASSOC);
+    return $row ? $row['fpt'] : 0;
 }
 
-function neverUpdate($mcid,$value,$ts,$ip,$division,$info,$session,$pdo) {
-    $sql = "SELECT * FROM t_user WHERE mcid = :mcid";
+function neverUpdate($mcid, $value, $ts, $ip, $division, $info, $session, $pdo) {
+    // 取得してから計算するのではなく、直接データベース側で加算・減算させる（連打によるバグ防止）
+    $sql = "UPDATE t_user SET never = never + :value WHERE mcid = :mcid";
     $all = $pdo->prepare($sql);
-    $all->bindValue(':mcid', "$mcid");
-    $all->execute(); 
-
-    while ($row = $all->fetch()) {
-        $never= htmlspecialchars($row['never']);
-    }   
-
-    $never = $never + $value;
-
-    $sql = "UPDATE t_user SET never = :never WHERE mcid = :mcid";
-    $all = $pdo->prepare($sql);
-    $all->bindValue(':never', $never);
+    $all->bindValue(':value', $value);
     $all->bindValue(':mcid', $mcid);
     $all->execute();
 
-    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE,PDO::FETCH_ASSOC);
-    $pdo->exec("INSERT INTO t_history(mcid,value,ts,ip,division,info,session) VALUES ('$mcid','$value','$ts','$ip','$division','$info','$session')");
+    // 履歴の保存（SQLインジェクション対策の prepare を使用）
+    $sql_hist = "INSERT INTO t_history (mcid, value, ts, ip, division, info, session) VALUES (:mcid, :value, :ts, :ip, :division, :info, :session)";
+    $stmt = $pdo->prepare($sql_hist);
+    $stmt->bindValue(':mcid', $mcid);
+    $stmt->bindValue(':value', $value);
+    $stmt->bindValue(':ts', $ts);
+    $stmt->bindValue(':ip', $ip);
+    $stmt->bindValue(':division', $division);
+    $stmt->bindValue(':info', $info);
+    $stmt->bindValue(':session', $session);
+    $stmt->execute();
 }
 
-function caratUpdate($mcid,$value,$pdo) {
-    $sql = "SELECT * FROM t_user WHERE mcid = :mcid";
+function caratUpdate($mcid, $value, $pdo) {
+    $sql = "UPDATE t_user SET carat = carat + :value WHERE mcid = :mcid";
     $all = $pdo->prepare($sql);
-    $all->bindValue(':mcid', "$mcid");
-    $all->execute(); 
-
-    while ($row = $all->fetch()) {
-        $carat= htmlspecialchars($row['carat']);
-    }   
-
-    $carat = $carat + $value;
-
-    $sql = "UPDATE t_user SET carat = :carat WHERE mcid = :mcid";
-    $all = $pdo->prepare($sql);
-    $all->bindValue(':carat', $carat);
+    $all->bindValue(':value', $value);
     $all->bindValue(':mcid', $mcid);
     $all->execute();
 }
 
-function fptUpdate($mcid,$value,$ts,$ip,$info,$session,$pdo) {
-    $sql = "SELECT * FROM t_user WHERE mcid = :mcid";
+function fptUpdate($mcid, $value, $ts, $ip, $info, $session, $pdo) {
+    $sql = "UPDATE t_user SET fpt = fpt + :value WHERE mcid = :mcid";
     $all = $pdo->prepare($sql);
-    $all->bindValue(':mcid', "$mcid");
-    $all->execute(); 
-
-    while ($row = $all->fetch()) {
-        $fpt= htmlspecialchars($row['fpt']);
-    }   
-
-    $fpt = $fpt + $value;
-
-    $sql = "UPDATE t_user SET fpt = :fpt WHERE mcid = :mcid";
-    $all = $pdo->prepare($sql);
-    $all->bindValue(':fpt', $fpt);
+    $all->bindValue(':value', $value);
     $all->bindValue(':mcid', $mcid);
     $all->execute();
 
-    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE,PDO::FETCH_ASSOC);
-    $pdo->exec("INSERT INTO t_history(mcid,value,ts,ip,division,info,session) VALUES ('$mcid','$value','$ts','$ip','fpt','$info','$session')");
+    $sql_hist = "INSERT INTO t_history (mcid, value, ts, ip, division, info, session) VALUES (:mcid, :value, :ts, :ip, 'fpt', :info, :session)";
+    $stmt = $pdo->prepare($sql_hist);
+    $stmt->bindValue(':mcid', $mcid);
+    $stmt->bindValue(':value', $value);
+    $stmt->bindValue(':ts', $ts);
+    $stmt->bindValue(':ip', $ip);
+    $stmt->bindValue(':info', $info);
+    $stmt->bindValue(':session', $session);
+    $stmt->execute();
 }
 
-function VIPptUpdate($mcid,$value,$ts,$ip,$info,$session,$pdo) {
-    $sql = "SELECT * FROM t_user WHERE mcid = :mcid";
+function VIPptUpdate($mcid, $value, $ts, $ip, $info, $session, $pdo) {
+    $sql = "UPDATE t_user SET vippt = vippt + :value WHERE mcid = :mcid";
     $all = $pdo->prepare($sql);
-    $all->bindValue(':mcid', "$mcid");
-    $all->execute(); 
-
-    while ($row = $all->fetch()) {
-        $vippt= htmlspecialchars($row['vippt']);
-    }   
-
-    $vippt = $vippt + $value;
-
-    $sql = "UPDATE t_user SET vippt = :vippt WHERE mcid = :mcid";
-    $all = $pdo->prepare($sql);
-    $all->bindValue(':vippt', $vippt);
+    $all->bindValue(':value', $value);
     $all->bindValue(':mcid', $mcid);
     $all->execute();
 
-    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE,PDO::FETCH_ASSOC);
-    $pdo->exec("INSERT INTO t_history(mcid,value,ts,ip,division,info,session) VALUES ('$mcid','$value','$ts','$ip','VIPpt','$info','$session')");
+    $sql_hist = "INSERT INTO t_history (mcid, value, ts, ip, division, info, session) VALUES (:mcid, :value, :ts, :ip, 'VIPpt', :info, :session)";
+    $stmt = $pdo->prepare($sql_hist);
+    $stmt->bindValue(':mcid', $mcid);
+    $stmt->bindValue(':value', $value);
+    $stmt->bindValue(':ts', $ts);
+    $stmt->bindValue(':ip', $ip);
+    $stmt->bindValue(':info', $info);
+    $stmt->bindValue(':session', $session);
+    $stmt->execute();
 }
 
-function getSetting($name,$pdo) {
-    $sql = "SELECT * FROM t_setting WHERE name = '$name'";
+function getSetting($name, $pdo) {
+    $sql = "SELECT setting FROM t_setting WHERE name = :name";
     $all = $pdo->prepare($sql);
+    $all->bindValue(':name', $name);
     $all->execute(); 
-    while ($row = $all->fetch()) {
-        $setting= htmlspecialchars($row['setting']);
-    }   
-
-    return $setting;
+    
+    $row = $all->fetch(PDO::FETCH_ASSOC);
+    return $row ? $row['setting'] : null;
 }
 
-function trophyUpdate($mcid,$trophy,$condition,$value,$pdo){
+function trophyUpdate($mcid, $trophy, $condition, $value, $pdo) {
+    // 以前の query() だとバグの元になるため prepare() に修正
     $sql = "SELECT * FROM t_trophy WHERE mcid = :mcid";
-    $all = $pdo->query($sql);
+    $all = $pdo->prepare($sql);
     $all->bindValue(':mcid', $mcid);
     $all->execute();
-    while ($row = $all->fetch()) 
-    {
-        $trophy_situation = htmlspecialchars($row["$trophy"]);
-    }
+    
+    $row = $all->fetch(PDO::FETCH_ASSOC);
+    $trophy_situation = $row ? $row[$trophy] : '';
 
-    if($trophy_situation == $condition) {
-        $sql = "UPDATE t_trophy SET $trophy = :value WHERE mcid = :mcid";
+    if ($trophy_situation == $condition) {
+        $sql_update = "UPDATE t_trophy SET $trophy = :value WHERE mcid = :mcid";
+        $update = $pdo->prepare($sql_update);
+        $update->bindValue(':value', $value);
+        $update->bindValue(':mcid', $mcid);
+        $update->execute();
 
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':value', $value);
-        $all->bindValue(':mcid', $mcid);
-        $all->execute();
-
-        return $trophy." : ".$trophy_situation." -> ".$value;
-    }
-    else{
+        return $trophy . " : " . $trophy_situation . " -> " . $value;
+    } else {
         return "Error";
     }
 }
 
-function permissionCheck($mcid,$permission,$pdo){
+function permissionCheck($mcid, $permission, $pdo) {
     $sql = "SELECT * FROM t_permission WHERE mcid = :mcid";
-    $all = $pdo->query($sql);
+    $all = $pdo->prepare($sql);
     $all->bindValue(':mcid', $mcid);
     $all->execute();
-    while ($row = $all->fetch()) 
-    {
-        $check_permission = htmlspecialchars($row["$permission"]);
-    }
-
-    return $check_permission;
+    
+    $row = $all->fetch(PDO::FETCH_ASSOC);
+    return $row ? $row[$permission] : '';
 }
+
+?>
