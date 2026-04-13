@@ -74,7 +74,6 @@ try {
     $new_bonus_cnt = $bonus_cnt;
     
     $add_never = ($rt == 0) ? -3000000 : 0; 
-    $add_fpt = 0;
     $log_info = ($rt == 0) ? "SPIN" : "RT_SPIN";
 
     // 第一抽選（役の決定）
@@ -86,7 +85,7 @@ try {
         if($setting == 4) $weight_list = ['None'=>6320, 'Bell'=>1660, 'Replay'=>1370, 'Melon'=>370, 'Cherry'=>230, 'N_Bonus'=>50];
         if($setting == 5) $weight_list = ['None'=>6318, 'Bell'=>1660, 'Replay'=>1370, 'Melon'=>370, 'Cherry'=>230, 'N_Bonus'=>52];
         if($setting == 6) $weight_list = ['None'=>6315, 'Bell'=>1660, 'Replay'=>1370, 'Melon'=>370, 'Cherry'=>230, 'N_Bonus'=>55];
-        if($setting == 7) $weight_list = ['None'=>6300, 'Bell'=>1660, 'Replay'=>1370, 'Melon'=>370, 'Cherry'=>230, 'N_Bonus'=>70];
+        if($setting == 7) $weight_list = ['None'=>6310, 'Bell'=>1660, 'Replay'=>1370, 'Melon'=>370, 'Cherry'=>230, 'N_Bonus'=>60];
     }
     if($situation == 1 || $situation == 3){ 
         $weight_list = ['None'=>152, 'Bell'=>166, 'Replay'=>617, 'Melon'=>37, 'Cherry'=>23, 'Bonus'=>5];
@@ -114,11 +113,14 @@ try {
 
     // 第二抽選（演出と配当の決定）
     $result_list = [];
-    if ($new_role == "None" || $new_role == "InfNone") {
+    if ($new_role == "None") {
         if($mode == 0) $result_list = ['0'=>982, '1'=>10, '2'=>6, '3'=>2];
         if($mode == 1) $result_list = ['0'=>990, '1'=>6, '2'=>3, '3'=>1];
         if($mode == 2) $result_list = ['0'=>996, '1'=>3, '2'=>1];
         if($mode == 3) $result_list = ['0'=>999, '1'=>1];
+    }
+    if ($new_role == "InfNone") {
+        $result_list = ['0'=>700, '1'=>150, '2'=>90, '3'=>50, '4'=>10];
     }
     if ($new_role == "Bell" || $new_role == "Replay") {
         if($mode == 0) $result_list = ['0'=>975, '1'=>15, '2'=>7, '3'=>3];
@@ -175,7 +177,7 @@ try {
     if ($new_role == "N_Bonus") { $new_hit = 1; $new_bonus_cnt++; }
     if ($new_role == "Bonus")   { $new_hit = 1; }
     
-    if ($new_role == "B_Bell")  { $add_never += 14000000; $add_fpt += 10; $log_info = "BONUS"; }
+    if ($new_role == "B_Bell")  { $add_never += 15000000; $log_info = "BONUS"; }
     if ($new_role == "B_Void")  { $new_hit = 3; }
     if ($new_role == "B_GPlus") { $new_hit = 4; }
     if ($new_role == "Inf")     { $new_hit = 2; }
@@ -204,7 +206,6 @@ try {
     ]);
 
     if ($add_never != 0) neverUpdate($mcid, $add_never, $ts, $ip, "SLOT", $log_info, $current_session, $pdo);
-    if ($add_fpt != 0) fptUpdate($mcid, $add_fpt, $ts, $ip, "SLOT", $current_session, $pdo);
 
     sessionUpdate($mcid, $pdo);
     $pdo->commit();

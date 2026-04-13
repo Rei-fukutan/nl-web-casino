@@ -13,7 +13,7 @@
         while ($row = $all->fetch()) {
             try{
                 $mcid= htmlspecialchars($row['mcid']);
-                $pdo->exec("INSERT INTO t_permission(mcid) VALUES ('$mcid')");
+                $pdo->exec("INSERT INTO t_curse_l(mcid) VALUES ('$mcid')");
             }
             catch (PDOException $e){
                 echo "Error<br>";

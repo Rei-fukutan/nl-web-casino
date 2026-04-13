@@ -15,6 +15,11 @@ try {
     die ('DB Error');
 }   
 
+// ====================================================
+// ★ 全台共通の設定自動更新システムをここで呼び出す ★
+// ====================================================
+include_once 'function/update_settings.php';
+
 $mcid_session = $_SESSION['login_mcid'];
 $current_session = session_id(); 
 
@@ -550,7 +555,7 @@ $name_span = htmlspecialchars($row['name_span']);
                 <a href="slot_re/slot_top_o.php" class="btn btn-outline" style="color:#e74c3c; border-color:#e74c3c;">絶 (10倍)</a>
             </div>
 
-            <!-- <div class="game-card">
+            <div class="game-card">
                 <h3 style="color:#8e44ad;">👿 スロット[Curse]</h3>
                 <p>Curse RUSHで上乗せしまくれ！CZPを貯めて大チャンス！</p>
                 <a href="slot_curse/slot_top.php" class="btn" style="background-color:#8e44ad;">遊ぶ (1倍)</a>
@@ -562,9 +567,9 @@ $name_span = htmlspecialchars($row['name_span']);
                 <h3 style="color:#2980b9;">🎱 チャンパチ[ロアー]</h3>
                 <p>パチンコ風！安定スペックからRUSH獲得で爆連を目指せ！</p>
                 <a href="pachi_roar/roar_top.php" class="btn" style="background-color:#2980b9;">遊ぶ (1倍)</a>
-                <a href="pachi_roar/roar_top_t.php" class="btn btn-outline" style="color:#2980b9; border-color:#2980b9;">改 (4倍)</a>
-                <a href="pachi_roar/roar_top_o.php" class="btn btn-outline" style="color:#e74c3c; border-color:#e74c3c;">絶 (10倍)</a>
-            </div> -->
+                <!-- <a href="pachi_roar/roar_top_t.php" class="btn btn-outline" style="color:#2980b9; border-color:#2980b9;">改 (4倍)</a>
+                <a href="pachi_roar/roar_top_o.php" class="btn btn-outline" style="color:#e74c3c; border-color:#e74c3c;">絶 (10倍)</a> -->
+            </div>
 
             <div class="game-card">
                 <h3 style="color:#f39c12;">💎 JPガチャ</h3>

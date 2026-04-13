@@ -309,7 +309,7 @@ if ($hit >= 1) {
                         if ($role == "Replay") echo '<span style="color:#4a90e2;">リプレイ</span><br><span style="color:#4a90e2; font-size:18px;">1 more</span>';
                         if ($role == "Melon")  echo '<span style="color:#2ecc71;">スイカ</span><br><span class="payout-text">+6,000,000 N</span>';
                         if ($role == "Cherry") echo '<span style="color:#e74c3c;">チェリー</span><br><span class="payout-text">+4,000,000 N</span>';
-                        if ($role == "B_Bell") echo '<span style="color:#11ffff;">ボーナスベル</span><br><span class="payout-text">+14,000,000 N</span><br><span style="color:#e74c3c; font-size:16px;">+10 fpt</span>';
+                        if ($role == "B_Bell") echo '<span style="color:#11ffff;">ボーナスベル</span><br><span class="payout-text">+15,000,000 N</span><br>';
                         if ($role == "B_Void") echo '<span class="gaming">Voidボーナス 昇格</span>';
                         if ($role == "B_GPlus") echo '<span class="gaming">+10G</span>';
                         ?>

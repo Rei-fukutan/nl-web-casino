@@ -1,258 +1,352 @@
 <?php
-    ini_set( 'display_errors', 1 ); 
+session_start();
+include '../function/function.php';
 
-    try
-    {     
-        $pdo = new PDO('sqlite:../user.db');
-    }
-    catch (PDOException $e)
-    {
-        die ('DB Error');
-    }   
+ini_set('display_errors', 1);
+date_default_timezone_set('Asia/Tokyo');
 
-    $cnt = 0;
-
-    if (isset($_GET["session"]))
-    {
-        $session = $_GET["session"]; 
-
-        $sql = "SELECT COUNT(session = '$session' OR NULL) FROM t_user";
-        $all = $pdo->query($sql);
-        $cnt = $all->fetchColumn();
-
-        $sql = "SELECT * FROM t_user WHERE session = :session";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':session', "$session");
-        $all->execute(); 
-
-        while ($row = $all->fetch()) {
-            $mcid= htmlspecialchars($row['mcid']);  
-            $password= htmlspecialchars($row['password']);  
-            $never= htmlspecialchars($row['never']); 
-            $fpt= htmlspecialchars($row['fpt']); 
-            $set_trophy= $row['set_trophy'];   
-            $name_span= htmlspecialchars($row['name_span']); 
-            $vippt= htmlspecialchars($row['vippt']); 
-        }   
-
-        $sql = "SELECT * FROM t_curse WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':mcid', "$mcid");
-        $all->execute(); 
-
-        while ($row = $all->fetch()) {
-            $situation= htmlspecialchars($row['situation']);
-            $count= htmlspecialchars($row['count']);
-            $art_count= htmlspecialchars($row['art_count']);
-            $czp= htmlspecialchars($row['czp']);
-            $step= htmlspecialchars($row['step']);
-            $role= htmlspecialchars($row['role']);
-            $rt= htmlspecialchars($row['rt']);
-            $art= htmlspecialchars($row['art']);
-            $get= htmlspecialchars($row['get']);
-            $hit= htmlspecialchars($row['hit']);
-            $staging= htmlspecialchars($row['staging']);
-            $log= htmlspecialchars($row['log']);
-        }  
-    }
-
-    if($cnt == 1)
-    {
-        ?>
-
-        <!DOCTYPE html>
-        <html lang="ja">
-            <head>
-                <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-                <meta http-equiv="X-UA-Compatible" content="IE=edge">
-                <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                <link rel="stylesheet" href="../css/style.css">
-                <title>スロット[Curse] トップ</title>
-                <style>
-body {
-  font-family: Arial, sans-serif;
-  background-color: #f5f5f5;
-  color: #333;
-  margin: 0;
-  padding: 0;
+// 1. セキュアなログインチェック
+if (!isset($_SESSION['login_mcid'])) {
+    header("Location: ../login_form.php");
+    exit();
 }
 
-.wrapper {
-  max-width: 800px;
-  margin: 0 auto;
-  padding: 20px;
+try {
+    $pdo = new PDO('sqlite:../user.db');
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    die('DB Error');
 }
 
-h1 {
-  color: #ff0000;
+$mcid = $_SESSION['login_mcid'];
+$current_session = session_id();
+
+// 2. ユーザーデータの取得
+$stmt = $pdo->prepare("SELECT * FROM t_user WHERE mcid = :mcid");
+$stmt->execute([':mcid' => $mcid]);
+$user = $stmt->fetch();
+
+if (!$user || $user['session'] !== $current_session) {
+    header("Location: ../login_form.php");
+    exit();
 }
 
-h2 {
-  color: #333;
+$never = (int)$user['never'];
+$fpt = (int)$user['fpt'];
+$vippt = (int)$user['vippt'];
+$set_trophy = $user['set_trophy'];
+$name_span = htmlspecialchars($user['name_span'], ENT_QUOTES, 'UTF-8');
+
+// 3. スロット[Curse]データの取得
+$stmt_slot = $pdo->prepare("SELECT * FROM t_curse WHERE mcid = :mcid");
+$stmt_slot->execute([':mcid' => $mcid]);
+$slot = $stmt_slot->fetch();
+
+if (!$slot) {
+    die("スロットデータが見つかりません。運営にお問い合わせください。");
 }
 
-h3 {
-  color: #555;
-}
+$situation = (int)$slot['situation'];
+$count = (int)$slot['count'];
+$art_count = (int)$slot['art_count'];
+$czp = (int)$slot['czp'];
+$step = (int)$slot['step'];
+$role = $slot['role'];
+$rt = (int)$slot['rt'];
+$art = (int)$slot['art'];
+$get = (int)$slot['get'];
+$hit = (int)$slot['hit'];
+$log = $slot['log'];
 
-hr {
-  border: 0;
-  border-top: 1px solid #ccc;
-  margin: 20px 0;
+// 4. 当たり（Hit）の判定と演出へのリダイレクト
+if ($hit >= 1) {
+    header('Location: slot_staging.php');
+    exit();
 }
+?>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>スロット[Curse] - Webカジノ</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <style>
+        :root {
+            --primary: #9b59b6;      /* Curseのテーマカラー（紫） */
+            --bg-color: #0f0c1b;     /* ダーク背景 */
+            --card-bg: #1c152e;      /* カード背景 */
+            --border-color: #3d2a5c; /* ボーダー色 */
+            --text-main: #e0e0e0;
+        }
 
-table {
-  border-collapse: collapse;
-  width: 100%;
-}
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-color);
+            background-image: radial-gradient(circle at center, #1a0b2e 0%, #000 100%);
+            margin: 0;
+            padding: 20px;
+            color: var(--text-main);
+            min-height: 100vh;
+        }
 
-th, td {
-  padding: 8px;
-  text-align: left;
-  border-bottom: 1px solid #ddd;
-}
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
 
-th {
-  background-color: #f5f5f5;
-}
+        .header-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 4px solid var(--primary);
+            border-left: 1px solid var(--border-color);
+            border-right: 1px solid var(--border-color);
+            border-bottom: 1px solid var(--border-color);
+        }
 
-input[type="submit"],
-.spin_btn {
-  padding: 10px 20px;
-  font-size: 16px;
-  background-color: #007bff;
-  color: #fff;
-  border: none;
-  cursor: pointer;
-}
+        .user-status {
+            display: flex;
+            gap: 20px;
+            font-weight: bold;
+            font-size: 14px;
+            align-items: center;
+        }
 
-a {
-  color: #007bff;
-}
+        .rate-nav {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            background: rgba(28, 21, 46, 0.8);
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            margin-bottom: 25px;
+            text-align: center;
+            border: 1px solid var(--border-color);
+        }
+
+        .card-title {
+            font-size: 18px;
+            color: #d8b4e2;
+            margin-top: 0;
+            margin-bottom: 20px;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 10px;
+            text-align: left;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 8px 15px;
+            border-radius: 6px;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            text-decoration: none;
+            text-align: center;
+            transition: all 0.2s;
+        }
+
+        .btn:hover { opacity: 0.8; }
+
+        .btn-outline {
+            border: 2px solid #555;
+            color: #ccc;
+            background: rgba(0,0,0,0.3);
+        }
+        .btn-outline:hover { background: rgba(255,255,255,0.1); }
+
+        .btn-spin {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+            font-size: 20px;
+            padding: 15px 50px;
+            box-shadow: 0 4px 15px rgba(192, 57, 43, 0.5);
+            border-radius: 50px;
+            margin-top: 15px;
+            text-shadow: 1px 1px 2px #000;
+        }
+
+        /* スロットのモニター部分 */
+        .slot-display {
+            background: #000;
+            color: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 4px solid #2a1b3d;
+            height: 320px; /* Curseの情報を表示するため少し高めに設定 */
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-sizing: border-box;
+            box-shadow: inset 0 0 20px rgba(155, 89, 182, 0.2);
+        }
+
+        .status-text {
+            min-height: 65px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+        }
+
+        .role-text {
+            font-size: 22px;
+            font-weight: bold;
+            margin: 0;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            line-height: 1.4;
+        }
+
+        .info-bar {
+            background: #111;
+            border-radius: 6px;
+            padding: 10px;
+            display: flex;
+            justify-content: space-between;
+            border: 1px solid #333;
+            font-size: 14px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 15px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid var(--border-color);
+            text-align: center;
+        }
+
+        th { background: rgba(155, 89, 182, 0.15); color: #d8b4e2; font-weight: normal; font-size: 14px;}
+        td { font-size: 18px; font-weight: bold; }
+
+        /* 装飾クラス */
+        .payout-text { color: #2ecc71; font-size: 18px; }
+        .czp-text { color: #9b59b6; font-size: 16px; font-weight: bold; }
+        .color-gold { color: #f1c40f; text-shadow: 0 0 5px rgba(241,196,15,0.5); }
+        .color-red { color: #e74c3c; font-weight: bold; }
+        .color-blue { color: #3498db; }
+        .color-void { color: #8e44ad; text-shadow: 0 0 15px #ff00ff; font-weight: 900; }
+        
+        .gaming-text {
+            background: linear-gradient(45deg, #ff0000, #ffff00, #00ff00, #0000ff, #ff0000);
+            -webkit-background-clip: text; color: transparent;
+            animation: rainbow 3s linear infinite; background-size: 400%; font-weight: 900;
+        }
+        @keyframes rainbow { 0% { background-position: 0% 50%; } 100% { background-position: 100% 50%; } }
     </style>
-            </head>
-            <body>
-                <div class="wrapper">
-                    <h1>
-                        <?php
-                            if($hit == 0){
-                                echo "<span class=\"metal_darkpurple\">スロット[Curse]</span>";
-                            }
-                            else{
-                                echo "<span class=\"gaming_font\">スロット[Curse]</span>";
-                            }
-                        ?>
-                    </h1>
-                    <form action="slot_top.php?session=<?php echo $session; ?>" method="POST">
-                        <input type="submit" value="更新">
-                    </form>
-                    <hr>
-                    <h3>《<?php echo $set_trophy; ?>》<span class="<?php echo $name_span; ?>"><?php echo $mcid; ?></span></h3>
-                    <br><font color="#E6DC00"><b>所持ネバー : <?php echo number_format($never); ?> N</b></font>
-                    <br><font color="#BE3232"><b>所持fpt : <?php echo number_format($fpt); ?> pt </b></font>
-                    <br><font color="#5555BE"><b>所持VIPpt : <?php echo number_format($vippt); ?> pt </b></font>
-                    <br>
-                    <hr>
+</head>
+<body>
+    <div class="container">
+        <div class="header-card">
+            <div>
+                <h2 style="margin:0;"><span class="<?= ($art >= 1) ? 'gaming-text' : 'color-void' ?>">スロット[Curse]</span></h2>
+                <div style="font-size:14px; margin-top:5px; color:#aaa;">《<?php echo $set_trophy; ?>》 <span class="<?php echo $name_span; ?>"><?php echo $mcid; ?></span></div>
+            </div>
+            <div class="user-status">
+                <div>N: <span style="color:#f1c40f;"><?php echo number_format($never); ?></span></div>
+                <div>fpt: <span style="color:#e74c3c;"><?php echo number_format($fpt); ?></span></div>
+                <a href="../mypage.php" class="btn btn-outline">マイページ</a>
+            </div>
+        </div>
+
+        <div class="rate-nav">
+            <span style="line-height: 35px; font-weight: bold; color: #888;">他の台へ移動:</span>
+            <a href="slot_top_t.php" class="btn btn-outline" style="border-color: #9b59b6; color: #d8b4e2;">4倍レート [Curse・改]</a>
+            <a href="slot_top_o.php" class="btn btn-outline" style="border-color: #e67e22; color: #f39c12;">10倍レート [Curse・絶]</a>
+        </div>
+
+        <div class="card">
+            <div class="slot-display">
+                <div class="status-text">
                     <?php
-                        if($situation == 0) {
-                            echo "<h2>通常</h2>";
-                            echo "<br>";
-                        }
-                        if($situation == 1) {
-			                $g = 5 - $count;
-                            echo "<h2><span class=\"gaming\"><b>レギュラーボーナス</b></span></h2>";
-                            echo "<span class=\"rainbow_font\"><b>残 : ". $g ."G</b></span>";
-                        }
-                        if($situation == 2) {
-			                $g = 10 - $count;
-                            echo "<h2><span class=\"gaming\"><b>ビッグボーナス</b></span></h2>";
-                            echo "<span class=\"rainbow_font\"><b>残 : ". $g ."G</b></span>";
-                        }
-                        if($situation == 3) {
-                            $g = 20 - $count;
-                            echo "<h2><span class=\"gaming\"><b>ハイパーボーナス</b></span></h2>";
-                            echo "<span class=\"rainbow_font\"><b>残 : ". $g ."G</b></span>";
-                        }
-                        if($situation == 4) {
-			                $g = 10 - $count;
-                            echo "<h2><span class=\"metal_darkpurple\"><b>Curse Zone</b></span></h2>";
-                            echo "<span class=\"hot\"><b>残 : ". $g ."G</b></span>";
-                        }
-                        if($situation == 5) {
-                            echo "<h2><span class=\"metal_red\"><b>NEXT >>> CZ Judge</b></span></h2>";
-                            echo "<span class=\"cold\"><b>成功確率 : ".$step."0%</b></span>";
-                        }
-                        if($situation == 6) {
-			                $g = 300 - $count;
-                            echo "<h2><span class=\"rainbowanimation\"><b>Curse RUSH</b></span></h2>";
-                        }
-                        if($situation == 7) {
-			                $g = 500 - $count;
-                            echo "<h2>通常 <span class=\"cold\"><b>Curse RUSH直撃確率3倍中！</b></span></h2>";
-                            echo "<span class=\"cold\"><b>残 : ". $g ."G</b></span>";
-                        }
-                        if($situation == 8) {
-                            echo "<h2><span class=\"metal_red\"><b>NEXT >>> CZ Judge</b></span></h2>";
-                            echo "<span class=\"cold\"><b>成功確率 : ".$step."0%</b></span>";
-                        }
-                        if($situation == 9) {
-                            echo "<h2><span class=\"metal_void\"><b>Void Zone</b></span></h2>";
-                            echo "<span class=\"cold\"><b>継続確率 : 80%OVER</b></span>";
-                        }
-                        if($situation == 10) {
-                            $g = 5 - $count;
-                            echo "<h2><span class=\"gaming_font\"><b>Heaven Zone</b></span></h2>";
-                            echo "<span class=\"cold\"><b>継続確率 : 90%OVER</b></span><br>";
-                            echo "<span class=\"gold\"><b>残 : ". $g ."G</b></span>";
-                        }
+                    if($situation == 0) echo "<div><span class='color-text-main' style='font-size:22px;'>通常</span></div><hr style='border-color:#333; width:100%; margin:10px 0 0 0;'>";
+                    if($situation == 1) echo "<div><span class='gaming-text' style='font-size:22px;'>レギュラーボーナス</span></div><div class='color-gold'>残 : ".(5 - $count)."G</div><hr style='border-color:#333; width:100%; margin:10px 0 0 0;'>";
+                    if($situation == 2) echo "<div><span class='gaming-text' style='font-size:22px;'>ビッグボーナス</span></div><div class='color-gold'>残 : ".(10 - $count)."G</div><hr style='border-color:#333; width:100%; margin:10px 0 0 0;'>";
+                    if($situation == 3) echo "<div><span class='gaming-text' style='font-size:22px;'>ハイパーボーナス</span></div><div class='color-gold'>残 : ".(20 - $count)."G</div><hr style='border-color:#333; width:100%; margin:10px 0 0 0;'>";
+                    if($situation == 4) echo "<div><span class='color-void' style='font-size:22px;'>Curse Zone</span></div><div class='color-red'>残 : ".(10 - $count)."G</div><hr style='border-color:#333; width:100%; margin:10px 0 0 0;'>";
+                    if($situation == 5) echo "<div><span class='color-red' style='font-size:20px;'>NEXT >>> CZ Judge</span></div><div class='color-blue'>成功期待度 : {$step}0%</div><hr style='border-color:#333; width:100%; margin:10px 0 0 0;'>";
+                    if($situation == 6) echo "<div><span class='gaming-text' style='font-size:26px;'>Curse RUSH</span></div><div class='gaming-text'>残 : {$art}G</div><hr style='border-color:#333; width:100%; margin:10px 0 0 0;'>";
+                    if($situation == 7) echo "<div><span style='font-size:18px;'>通常</span> <span class='color-blue'>(RUSH直撃 確率3倍中)</span></div><div class='color-blue'>残 : ".(500 - $count)."G</div><hr style='border-color:#333; width:100%; margin:10px 0 0 0;'>";
+                    if($situation == 8) echo "<div><span class='color-red' style='font-size:20px;'>NEXT >>> CZ Judge</span></div><div class='color-blue'>成功期待度 : {$step}0%</div><hr style='border-color:#333; width:100%; margin:10px 0 0 0;'>";
+                    if($situation == 9) echo "<div><span class='color-void' style='font-size:26px;'>Void Zone</span></div><div class='color-blue'>継続期待度 : 80%OVER</div><hr style='border-color:#333; width:100%; margin:10px 0 0 0;'>";
+                    if($situation == 10) echo "<div><span class='gaming_font' style='font-size:26px;'>Heaven Zone</span></div><div class='color-blue'>継続期待度 : 90%OVER</div><div class='color-gold'>残 : ".(5 - $count)."G</div><hr style='border-color:#333; width:100%; margin:10px 0 0 0;'>";
+                    ?>
+                </div>
 
-                        if($art >= 1){
-                            if($situation == 6){
-                                echo "<br><span class=\"rainbowanimation\"><b>残 : ". $art ."G</b></span>";
-                            }
-                            else{
-                                echo "<br><strike><font color=\"#999999\"><b>残 : ". $art ."G</b></font></strike> <span class=\"rainbowanimation\"><b>STOP</b></span>";
-                            }
+                <div class="role-text">
+                    <div>
+                        <?php
+                        switch ($role) {
+                            case "None": echo "<span style='color:#7f8c8d;'>ハズレ</span>"; break;
+                            case "Bell": echo "<span class='color-blue'>ベル</span><br><span class='payout-text'>+300,000 N</span><br><span class='czp-text'>+1 CZP</span>"; break;
+                            case "Replay": echo "<span class='color-blue'>リプレイ</span><br><span style='color:#aaa; font-size:18px;'>1 more</span><br><span class='czp-text'>+1 CZP</span>"; break;
+                            case "10CZP": echo "<span class='color-red'>CZPリプレイ 10</span><br><span class='czp-text'>+10 CZP</span>"; break;
+                            case "100CZP": echo "<span class='color-red'>CZPリプレイ 100</span><br><span class='czp-text'>+100 CZP</span>"; break;
+                            case "300CZP": echo "<span class='color-red'>CZPリプレイ 300</span><br><span class='czp-text'>+300 CZP</span>"; break;
+                            case "500CZP": echo "<span class='color-red'>CZPリプレイ 500</span><br><span class='czp-text'>+500 CZP</span>"; break;
+                            case "Bonus": echo "<span class='gaming-text'>ボーナス当選！</span><br><span style='font-size:16px; color:#aaa; font-weight:normal;'>「{$log}」</span>"; break;
+                            case "B_Bell10": echo "<span class='color-blue'>10CZP ボーナスベル</span><br><span class='payout-text'>+700,000 N</span><br><span class='czp-text'>+10 CZP</span>"; break;
+                            case "B_Bell50": echo "<span class='color-blue'>50CZP ボーナスベル</span><br><span class='payout-text'>+700,000 N</span><br><span class='czp-text'>+50 CZP</span>"; break;
+                            case "B_Bell100": echo "<span class='color-blue'>100CZP ボーナスベル</span><br><span class='payout-text'>+700,000 N</span><br><span class='czp-text'>+100 CZP</span>"; break;
+                            case "B_Bell500": echo "<span class='color-blue'>500CZP ボーナスベル</span><br><span class='payout-text'>+700,000 N</span><br><span class='czp-text'>+500 CZP</span>"; break;
+                            case "B_Bell1000": echo "<span class='color-blue'>1000CZP ボーナスベル</span><br><span class='payout-text'>+700,000 N</span><br><span class='czp-text'>+1000 CZP</span>"; break;
+                            case "CZ_None": echo "<span class='color-red'>ハズレ</span>"; break;
+                            case "Step1": echo "<span class='czp-text'>+1 STEP</span>"; break;
+                            case "Step2": echo "<span class='czp-text'>+2 STEP</span>"; break;
+                            case "Step3": echo "<span class='czp-text'>+3 STEP</span>"; break;
+                            case "Step10": echo "<span class='gaming-text'>+MAX STEP</span>"; break;
+                            case "JudgeNone": echo "<span class='color-blue'>Curse Zone 失敗...</span>"; break;
+                            case "JudgeHit": echo "<span class='gaming-text'>Curse Zone 成功！<br>Curse RUSH 突入！</span>"; break;
+                            case "JudgeVoid": echo "<span class='color-void'>Void Zone 突入！</span>"; break;
+                            case "JudgeHeaven": echo "<span class='gaming_font'>Heaven Zone 突入！</span>"; break;
+                            case "VoidEND": echo "<span class='color-blue'>Void Zone 終了...</span>"; break;
+                            case "HeavenNone": echo "<span class='color-blue'>ハズレ</span>"; break;
+                            case "ART": 
+                                if($situation == 6) echo "<span class='gaming-text'>Curse RUSH 突入！</span>";
+                                else echo "<span class='gaming-text'>Curse RUSH +200G</span>";
+                                break;
                         }
+                        
+                        // G数上乗せ
+                        $g_plus_list = ['GPlus10'=>10, 'GPlus20'=>20, 'GPlus30'=>30, 'GPlus50'=>50, 'GPlus100'=>100, 'GPlus200'=>200, 'HGPlus30'=>30, 'HGPlus50'=>50, 'HGPlus100'=>100, 'HGPlus200'=>200, 'HGPlus300'=>300, 'HGPlus500'=>500];
+                        if (array_key_exists($role, $g_plus_list)) {
+                            $cls = ($g_plus_list[$role] >= 100) ? 'gaming-text' : 'color-gold';
+                            echo "<span class='{$cls}'>Curse RUSH +{$g_plus_list[$role]}G</span>";
+                        }
+                        ?>
+                    </div>
+                </div>
 
-                        if($role == "GPlus10") {  
-                            echo "<span class=\"gold\"><b> +10G</b></span>"; 
-                        }
-                        if($role == "GPlus20") {  
-                            echo "<span class=\"gold\"><b> +20G</b></span>"; 
-                        }
-                        if($role == "GPlus30") {  
-                            echo "<span class=\"gold\"><b> +30G</b></span>"; 
-                        }
-                        if($role == "GPlus50") {  
-                            echo "<span class=\"gold\"><b> +50G</b></span>"; 
-                        }
-                        if($role == "GPlus100") {  
-                            echo "<span class=\"gaming_font\"><b> +100G</b></span>"; 
-                        }
-                        if($role == "GPlus200") {  
-                            echo "<span class=\"gaming_font\"><b> +200G</b></span>"; 
-                        }
-                        if($role == "HGPlus30") {  
-                            echo "<span class=\"gold\"><b> +30G</b></span>"; 
-                        }
-                        if($role == "HGPlus50") {  
-                            echo "<span class=\"gold\"><b> +50G</b></span>"; 
-                        }
-                        if($role == "HGPlus100") {  
-                            echo "<span class=\"gaming_font\"><b> +100G</b></span>"; 
-                        }
-                        if($role == "HGPlus200") {  
-                            echo "<span class=\"gaming_font\"><b> +200G</b></span>"; 
-                        }
-                        if($role == "HGPlus300") {  
-                            echo "<span class=\"gaming_font\"><b> +300G</b></span>"; 
-                        }
-                        if($role == "HGPlus500") {  
-                            echo "<span class=\"gaming_font\"><b> +500G</b></span>"; 
-                        }
-
-                        if($situation == 4 || $situation == 5) {
+                <div class="info-bar">
+                    <div style="color: #aaa;">
+                        <?php
+                        if($situation == 4 || $situation == 5 || $situation == 8) {
                             if($step >= 10){
                                 echo "<h3><span class=\"gaming_font\"><b>STEP Lv.MAX</b></span></h3>";
                             }
@@ -269,298 +363,46 @@ a {
                                 echo "<h3><font color=\"#3333cc\"><b>STEP Lv.$step/10</b></font></h3>";
                             }
                             else{
-                                echo "<h3><font color=\"#333333\"><b>STEP Lv.$step/10</b></font></h3>";
+                                echo "<h3><font color=\"#ffffff\"><b>STEP Lv.$step/10</b></font></h3>";
+                            }
+                        } else {
+                            $max_czp = ($art >= 1) ? 300 : 1000;
+                            if($czp < $max_czp) {
+                                echo "CZP: <span class='czp-text'>{$czp} / {$max_czp}</span>";
+                            } else {
+                                echo "<span class='czp-text'>CZP: MAX</span> <span class='gaming-text' style='font-size:12px;'>CZ待機中</span>";
                             }
                         }
-                        elseif($art >= 1 && $czp < 300) {
-                            echo "<h3><span class=\"metal_darkpurple\"><b>CZP : $czp/300</b></span></h3>";
-                        }
-                        elseif($art >= 1 && $czp >= 300) {
-                            echo "<h3><span class=\"metal_darkpurple\"><b>CZP : MAX </b></span><span class=\"rainbowanimation\"><b>CZ待機中</b></span></h3>";
-                        }
-                        elseif($art == 0 && $czp < 1000) {
-                            echo "<h3><span class=\"metal_darkpurple\"><b>CZP : $czp/1000</b></span></h3>";
-                        }
-                        elseif($art == 0 && $czp >= 1000) {
-                            echo "<h3><span class=\"metal_darkpurple\"><b>CZP : MAX </b></span><span class=\"rainbowanimation\"><b>CZ待機中</b></span></h3>";
-                        }
-                    ?>
-                    <table border="1">  
-                        <tr>
-                            <th>
-                                <?php
-                                if($hit == 0){
-                                    echo "ボーナス or CZ間 回転数";
-                                }
-                                else{
-                                    echo "<span class=\"gaming_font\">ボーナス or CZ間 回転数</span>";
-                                }
-                                ?>
-                            </th>
-                            <th>
-                                <?php
-                                if($hit == 0){
-                                    echo "Curse RUSH間 回転数";
-                                }
-                                else{
-                                    echo "<span class=\"gaming_font\">CurseRUSH間 回転数</span>";
-                                }
-                                ?>
-                            </th>
-                            <?php
-                            if($art >= 1){
-                                echo "<th>";
-                                if($hit == 0){
-                                    echo "総獲得";
-                                }
-                                else{
-                                    echo "<span class=\"gaming_font\">総獲得</span>";
-                                }
-                                echo "</th>";
-                            }
-                            ?>
-                        </tr>
-                        <tr>
-                            <td><?php echo $count ?></td>
-                            <td><?php echo $art_count ?></td>
-                            <?php
-                            if($art >= 1){
-                                echo "<td>".number_format($get)." N</td>";
-                            }
-                            ?>
-                        </tr>
-                    </table>
-                    <p>1回 150,000N</p>
-                    <form action="slot.php" method="post">
-                        <dd><input type="hidden" name="mcid" value="<?php echo $mcid ?>"></dd>
-                        <input type="submit" value="SPIN" class="spin_btn">
-                    </form>
-                    <br>
-                    <?php
-                    if($role == "None") { 
-                        echo "<font color=\"#000000\">ハズレ</font><br>"; 
-                    }
-                    if($role == "Bell") { 
-                        echo "<font color=\"#119999\">ベル</font><br>"; 
-                        echo "<font color=\"#11ff11\">+300,000 N</font><br>"; 
-                        echo "<span class=\"metal_darkpurple\">+1 CZP</span>";
-                    }
-                    if($role == "Replay") { 
-                        echo "<font color=\"#1111ff\">リプレイ</font><br>"; 
-                        echo "<font color=\"#1111ff\">1 more</font><br>"; 
-                        echo "<span class=\"metal_darkpurple\">+1 CZP</span>";
-                    }
-                    if($role == "10CZP") { 
-                        echo "<font color=\"#ff3333\">CZPリプレイ 10</font><br>"; 
-                        echo "<font color=\"#1111ff\">1 more</font><br>"; 
-                        echo "<span class=\"metal_darkpurple\">+10 CZP</span>";
-                    }
-                    if($role == "100CZP") { 
-                        echo "<font color=\"#ff3333\">CZPリプレイ 100</font><br>"; 
-                        echo "<font color=\"#1111ff\">1 more</font><br>"; 
-                        echo "<span class=\"metal_darkpurple\">+100 CZP</span>";
-                    }
-                    if($role == "300CZP") { 
-                        echo "<font color=\"#ff3333\"><b>CZPリプレイ 300</b></font><br>"; 
-                        echo "<font color=\"#1111ff\">1 more</font><br>"; 
-                        echo "<span class=\"metal_darkpurple\">+300 CZP</span>";
-                    }
-                    if($role == "500CZP") { 
-                        echo "<font color=\"#ff3333\"><b>CZPリプレイ 500</b></font><br>"; 
-                        echo "<font color=\"#1111ff\">1 more</font><br>"; 
-                        echo "<span class=\"metal_darkpurple\">+500 CZP</span>";
-                    }
-                    if($role == "Bonus") {  
-                        echo "<span class=\"gaming\"><b>ボーナス当選</b></span><br>"; 
-                        echo $log;
-                    }
-                    if($role == "B_Bell10") { 
-                        echo "<font color=\"#11bbbb\"><b>10CZP ボーナスベル</b></font><br>"; 
-                        echo "<font color=\"#11ff11\">+600,000 N</font><br>"; 
-                        echo "<font color=\"#BE3232\">+1 fpt</font><br>"; 
-                        echo "<span class=\"metal_darkpurple\">+10 CZP</span>";
-                    }
-                    if($role == "B_Bell50") { 
-                        echo "<font color=\"#11bbbb\"><b>50CZP ボーナスベル</b></font><br>"; 
-                        echo "<font color=\"#11ff11\">+600,000 N</font><br>"; 
-                        echo "<font color=\"#BE3232\">+1 fpt</font><br>"; 
-                        echo "<span class=\"metal_darkpurple\">+50 CZP</span>";
-                    }
-                    if($role == "B_Bell100") { 
-                        echo "<font color=\"#11bbbb\"><b>100CZP ボーナスベル</b></font><br>"; 
-                        echo "<font color=\"#11ff11\">+600,000 N</font><br>"; 
-                        echo "<font color=\"#BE3232\">+1 fpt</font><br>"; 
-                        echo "<span class=\"metal_darkpurple\">+100 CZP</span>";
-                    }
-                    if($role == "B_Bell500") { 
-                        echo "<font color=\"#11bbbb\"><b>500CZP ボーナスベル</b></font><br>"; 
-                        echo "<font color=\"#11ff11\">+600,000 N</font><br>"; 
-                        echo "<font color=\"#BE3232\">+1 fpt</font><br>"; 
-                        echo "<span class=\"metal_darkpurple\">+500 CZP</span>";
-                    }
-                    if($role == "B_Bell1000") { 
-                        echo "<font color=\"#11bbbb\"><b>1,000CZP ボーナスベル</b></font><br>"; 
-                        echo "<font color=\"#11ff11\">+600,000 N</font><br>"; 
-                        echo "<font color=\"#BE3232\">+1 fpt</font><br>"; 
-                        echo "<span class=\"metal_darkpurple\">+1,000 CZP</span>";
-                    }
-                    if($role == "CZ_None") { 
-                        echo "<span class=\"hot\">ハズレ</span><br>"; 
-                    }
-                    if($role == "Step1") { 
-                        echo "<span class=\"metal_purple\">+1 STEP</span><br>"; 
-                    }
-                    if($role == "Step2") { 
-                        echo "<span class=\"metal_purple\">+2 STEP</span><br>"; 
-                    }
-                    if($role == "Step3") { 
-                        echo "<span class=\"metal_purple\">+3 STEP</span><br>"; 
-                    }
-                    if($role == "Step10") { 
-                        echo "<span class=\"gaming_font\">+MAX STEP</span><br>"; 
-                    }
-                    if($role == "JudgeNone") { 
-                        echo "<span class=\"cold\">Curse Zone 失敗...</span>"; 
-                    }
-                    if($role == "JudgeHit") { 
-                        echo "<span class=\"gaming\"><b>Curse Zone 成功!</b></span><br>"; 
-                        echo "<span class=\"gaming\"><b>Curse RUSH 突入!</b></span>"; 
-                    }
-                    if($role == "ART" && $situation == 6) {  
-                        echo "<span class=\"gaming\"><b>Curse RUSH 突入!</b></span>"; 
-                    }
-                    if($role == "ART" && $situation != 6) {  
-                        echo "<span class=\"gaming\"><b>Curse RUSH +200G</b></span>"; 
-                    }
-                    if($role == "JudgeVoid") { 
-                        echo "<span class=\"gaming\">Void Zone 突入</span>"; 
-                    }
-                    if($role == "JudgeHeaven") { 
-                        echo "<span class=\"gaming\">Heaven Zone 突入</span>"; 
-                    }
-                    if($role == "VoidEND") {  
-                        echo "<span class=\"cold\"><b>Void Zone END...</b></span>"; 
-                    }
-                    if($role == "GPlus10") {  
-                        echo "<span class=\"gold\"><b>Curse RUSH +10G</b></span>"; 
-                    }
-                    if($role == "GPlus20") {  
-                        echo "<span class=\"gold\"><b>Curse RUSH +20G</b></span>"; 
-                    }
-                    if($role == "GPlus30") {  
-                        echo "<span class=\"gold\"><b>Curse RUSH +30G</b></span>"; 
-                    }
-                    if($role == "GPlus50") {  
-                        echo "<span class=\"gold\"><b>Curse RUSH +50G</b></span>"; 
-                    }
-                    if($role == "GPlus100") {  
-                        echo "<span class=\"gaming\"><b>Curse RUSH +100G</b></span>"; 
-                    }
-                    if($role == "GPlus200") {  
-                        echo "<span class=\"gaming\"><b>Curse RUSH +200G</b></span>"; 
-                    }
-                    if($role == "HeavenNone") { 
-                        echo "<span class=\"cold\">ハズレ</span><br>"; 
-                    }
-                    if($role == "HGPlus30") {  
-                        echo "<span class=\"gold\"><b>Curse RUSH +30G</b></span>"; 
-                    }
-                    if($role == "HGPlus50") {  
-                        echo "<span class=\"gold\"><b>Curse RUSH +50G</b></span>"; 
-                    }
-                    if($role == "HGPlus100") {  
-                        echo "<span class=\"gaming\"><b>Curse RUSH +100G</b></span>"; 
-                    }
-                    if($role == "HGPlus200") {  
-                        echo "<span class=\"gaming\"><b>Curse RUSH +200G</b></span>"; 
-                    }
-                    if($role == "HGPlus300") {  
-                        echo "<span class=\"gaming\"><b>Curse RUSH +300G</b></span>"; 
-                    }
-                    if($role == "HGPlus500") {  
-                        echo "<span class=\"gaming\"><b>Curse RUSH +500G</b></span>"; 
-                    }
-                    ?>
-
-                    <hr>
-            <a href="../mypage.php?session=<?php echo $session; ?>">
-            マイページへ
-            </a>
+                        ?>
+                    </div>
+                    <?php if($art >= 1 && $situation != 6): ?>
+                        <div style="color: #666;"><del>ART残 : <?php echo $art; ?>G</del> <span class="gaming-text" style="font-size:12px;">STOP</span></div>
+                    <?php endif; ?>
+                </div>
             </div>
-        </body>
-        </html>
 
-        <?php
-        if($hit >= 1) {
-            $result_list = [
-                '1' => 10,
-                '2' => 20,
-                '3' => 30,
-                '4' => 20,
-                '5' => 20,
-            ];
-    
-            $result_number = random_int(1, array_sum($result_list));
-        
-            $total_weight = 0;
-            foreach ($result_list as $name => $weight)
-            {
-                $total_weight += $weight;
-                if ($result_number <= $total_weight)
-                {
-                    $staging = $name;
-                    break;
-                }
-            }
-            
-            $url = 'slot_staging.php?session='.$session.'&staging='.$staging;
-            header('Location: '.$url);
-        }
-    }
+            <p style="color: #888; font-weight: bold; margin: 0;">1プレイ 150,000 N</p>
+            <form action="slot.php" method="POST" style="margin:0;">
+                <button type="submit" class="btn btn-spin">SPIN !!</button>
+            </form>
+        </div>
 
-    else if($cnt > 1)
-    {
-        echo $count;
-        echo $mcid;
-        echo "重複したセッションを検出しました。<br>修復しますので再ログインをお願い致します。<br>自動で画面が切り替わります。";
-        $_SESSION = array();
-        @session_destroy();
+        <div class="card">
+            <h3 class="card-title">データカウンター</h3>
+            <table>
+                <tr>
+                    <th><?= ($art >= 1) ? '<span class="gaming-text">ボーナス/CZ間 回転数</span>' : 'ボーナス/CZ間 回転数' ?></th>
+                    <th><?= ($art >= 1) ? '<span class="gaming-text">RUSH間 回転数</span>' : 'Curse RUSH間 回転数' ?></th>
+                    <?php if($art >= 1) echo "<th><span class='gaming-text'>総獲得</span></th>"; ?>
+                </tr>
+                <tr>
+                    <td style="color: #d8b4e2;"><?= $count ?> 回</td>
+                    <td style="color: #d8b4e2;"><?= $art_count ?> 回</td>
+                    <?php if($art >= 1) echo "<td class='color-gold'>".number_format($get)." N</td>"; ?>
+                </tr>
+            </table>
+        </div>
 
-        if (isset($_COOKIE["PHPSESSID"])) {
-        setcookie("PHPSESSID", '', time() - 1800, '/');
-        }
-
-        session_start();   
-        
-        date_default_timezone_set('Asia/Tokyo');
-        ini_set('display_errors',1);
-
-        $session = session_id();
-
-        $sql = "UPDATE t_user SET session = :session WHERE mcid = :mcid";
-        $all = $pdo->prepare($sql);
-        $all->bindValue(':session', $session);
-        $all->bindValue(':mcid', $mcid);
-        $all->execute();
-
-        ?>
-        <meta http-equiv="refresh" content=" 3; url=../login_form.php">
-        <?php
-    }
-    else if(isset($_GET["session"]))
-    {
-        echo "セッションが期限切れです。<br>自動で画面が切り替わります。";
-        ?>
-        <meta http-equiv="refresh" content=" 3; url=../login_form.php">
-        <?php
-    }
-    else
-    {
-        echo "不明なエラーです。<br>自動で画面が切り替わります。";
-        ?>
-        <meta http-equiv="refresh" content=" 3; url=../login_form.php">
-        <?php
-    }
-
-    $pdo  = null;
-?>
+    </div>
+</body>
+</html>

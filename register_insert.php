@@ -35,9 +35,9 @@
 
             // 関連テーブルのリスト
             $tables = [
-                't_trophy', 't_permission', 't_slot', 't_slot_t', 't_slot_o', 't_slot_v', 
-                't_roar', 't_roar_t', 't_roar_o', 't_roar_v', 't_namespan', 't_curse', 
-                't_curse_t', 't_curse_o', 't_curse_v'
+                't_trophy', 't_permission', 't_slot', 't_slot_t', 't_slot_o',
+                't_roar', 't_roar_t', 't_roar_o', 't_namespan', 't_curse', 
+                't_curse_t', 't_curse_o',
             ];
 
             // 各テーブルにレコードを作成

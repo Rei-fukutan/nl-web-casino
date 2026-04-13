@@ -24,7 +24,6 @@ try {
 try {
     $pdo->beginTransaction();
 
-    // ★4倍レート用テーブル参照
     $stmt_slot = $pdo->prepare("SELECT * FROM t_slot_t WHERE mcid = :mcid");
     $stmt_slot->execute([':mcid' => $mcid]);
     $slot = $stmt_slot->fetch();
@@ -71,12 +70,9 @@ try {
     }
 
     if ($hit >= 1) {
-        // ★4倍レート用テーブル更新
         $sql_update = "UPDATE t_slot_t SET situation = :situation, hit = :hit, count = :count WHERE mcid = :mcid";
         $stmt_update = $pdo->prepare($sql_update);
         $stmt_update->execute([':situation' => $new_situation, ':hit' => $new_hit, ':count' => $new_count, ':mcid' => $mcid]);
-        
-        // ★4倍レート用称号 (trophy_500004)
         if ($award_trophy) {
             $pdo->prepare("UPDATE t_trophy SET trophy_500004 = 2 WHERE mcid = :mcid AND trophy_500004 = 0")->execute([':mcid' => $mcid]);
         }
@@ -93,7 +89,7 @@ try {
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="stylesheet" href="../css/style.css">
     <title>演出 - Webカジノ</title>
     <style>
@@ -105,20 +101,48 @@ try {
         if ($staging == 5) echo "body { background: linear-gradient(to right,#e60000,#f39800,#fff100,#009944,#0068b7,#1d2088,#920783,#e60000) 0 / 200%; height: 100vh; animation: 5s rainbow_bg linear infinite; } @keyframes rainbow_bg { 100% { background-position: 200%; } }";
         ?>
         body { margin: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; font-family: sans-serif; }
-        .instruction { font-size: 24px; font-weight: bold; margin-bottom: 40px; text-shadow: 0 2px 4px rgba(0,0,0,0.3); }
-        .arcade-btn { font-size: 32px; font-weight: bold; width: 150px; height: 150px; border-radius: 50%; border: none; cursor: pointer; transition: all 0.1s; position: relative; display: flex; justify-content: center; align-items: center; }
-        .arcade-btn:active, .arcade-btn.pressed { transform: translateY(15px); box-shadow: 0 2px 0 #222 !important; }
-        .btn-black { background: #333; color: #fff; box-shadow: 0 15px 0 #111; border: 2px solid #555; }
-        .btn-red { background: #e74c3c; color: #fff; box-shadow: 0 15px 0 #c0392b; border: 2px solid #ff7979; }
-        .btn-rainbow { background: linear-gradient(45deg, #ff0000, #ffff00, #00ff00, #0000ff, #ff0000); background-size: 400%; animation: rb-btn 2s linear infinite; color: #fff; box-shadow: 0 15px 0 #333; border: 4px solid #fff; }
+        
+        .instruction { font-size: min(6vw, 24px); font-weight: bold; margin-bottom: min(8vw, 40px); text-shadow: 0 2px 4px rgba(0,0,0,0.3); text-align: center; width: 90%; }
+        
+        .arcade-btn { font-size: min(8vw, 32px); font-weight: bold; width: min(45vw, 150px); height: min(45vw, 150px); border-radius: 50%; border: none; cursor: pointer; transition: all 0.1s; position: relative; display: flex; justify-content: center; align-items: center; flex-shrink: 0; outline: none; }
+        .arcade-btn:active, .arcade-btn.pressed { transform: translateY(min(3vw, 15px)); box-shadow: 0 2px 0 #222 !important; }
+        
+        .btn-black { background: #333; color: #fff; box-shadow: 0 min(3vw, 15px) 0 #111; border: 2px solid #555; }
+        .btn-red { background: #e74c3c; color: #fff; box-shadow: 0 min(3vw, 15px) 0 #c0392b; border: 2px solid #ff7979; }
+        .btn-rainbow { background: linear-gradient(45deg, #ff0000, #ffff00, #00ff00, #0000ff, #ff0000); background-size: 400%; animation: rb-btn 2s linear infinite; color: #fff; box-shadow: 0 min(3vw, 15px) 0 #333; border: 4px solid #fff; }
         @keyframes rb-btn { 0% { background-position: 0% 50%; } 100% { background-position: 100% 50%; } }
-        .result-text { position: absolute; top: 50%; transform: translate(-50%, -50%) scale(0); font-size: 80px; font-weight: 900; opacity: 0; transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); pointer-events: none; text-shadow: 3px 3px 0 #000; }
+        
+        /* ★修正：テキストが絶対に画面中心からズレないように修正 */
+        .result-text { 
+            position: absolute; 
+            top: 50%; 
+            left: 50%; /* ★追加：これがないと左にズレます */
+            transform: translate(-50%, -50%) scale(0); 
+            width: 100vw; /* ★追加：画面の横幅を基準にして完璧に中央揃えする */
+            box-sizing: border-box; 
+            padding: 0 20px;
+            font-size: min(18vw, 80px);
+            font-weight: 900; 
+            opacity: 0; 
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+            pointer-events: none; 
+            text-shadow: 3px 3px 0 #000; 
+            text-align: center; 
+            line-height: 1.2; 
+            white-space: normal; /* ★変更：強制的な一行化をやめ、必要な時は改行させる */
+            word-break: keep-all;
+            overflow-wrap: break-word;
+        }
         .result-text.show { transform: translate(-50%, -50%) scale(1); opacity: 1; }
-        .win-text { color: #f1c40f; }
-        .lose-text { color: #7f8c8d; }
+        
+        .win-text { color: #f1c40f; font-size: min(18vw, 80px) !important; }
+        .lose-text { color: #7f8c8d; font-size: min(18vw, 80px) !important; }
+        
         @keyframes shake { 0%, 100% { transform: translate(0,0); } 10%, 30%, 50%, 70%, 90% { transform: translate(-5px,-5px); } 20%, 40%, 60%, 80% { transform: translate(5px,5px); } }
         .shake-screen { animation: shake 0.4s; }
         .hidden { display: none !important; }
+        
+        .btn-container { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; }
     </style>
 </head>
 <body id="body">
@@ -166,14 +190,19 @@ try {
         const sndRevive = document.getElementById('snd_revive');
         const sndWin = document.getElementById('snd_win');
 
+        // 音声再生ラッパー
+        const playSound = (audio) => {
+            if (audio) { audio.currentTime = 0; audio.play().catch(e => console.log("Sound error", e)); }
+        };
+
         if (LostBtn) {
             LostBtn.addEventListener('click', () => {
                 LostBtn.classList.add('pressed');
-                sndStop.play();
+                playSound(sndStop); // 停止音
                 setTimeout(() => {
                     btnContainer.classList.add('hidden');
                     msg.innerHTML = "ハズレ...";
-                    msg.classList.add('lose-text', 'show');
+                    msg.className = 'result-text lose-text show';
                     setTimeout(() => { window.location.href = url; }, 1500);
                 }, 200);
             });
@@ -182,22 +211,25 @@ try {
         if (HitBtn) {
             HitBtn.addEventListener('click', () => {
                 HitBtn.classList.add('pressed');
-                sndStop.play();
+                playSound(sndStop); // 停止音
                 const isResurrection = (Math.random() < 0.15);
 
                 if (isResurrection) {
                     setTimeout(() => {
                         btnContainer.classList.add('hidden');
                         msg.innerHTML = "ハズレ...";
-                        msg.classList.add('lose-text', 'show');
+                        msg.className = 'result-text lose-text show';
                         setTimeout(() => {
-                            sndRevive.play();
+                            playSound(sndRevive); // 復活音！
                             body.classList.add('shake-screen');
                             msg.innerHTML = "まだまだぁ！！";
                             msg.style.color = "#ff00ff";
+                            // フォントサイズもレスポンシブに調整
+                            msg.style.fontSize = "min(12vw, 50px)";
                             setTimeout(() => {
-                                sndWin.play();
+                                playSound(sndWin); // ファンファーレ
                                 msg.innerHTML = "WIN!!";
+                                msg.style.fontSize = ""; // WIN表示時はデフォルトサイズに戻す
                                 msg.className = 'result-text win-text show';
                                 body.style.background = "linear-gradient(to right,#e60000,#f39800,#fff100,#009944,#0068b7,#1d2088,#920783,#e60000) 0 / 200%";
                                 body.style.animation = "5s rainbow_bg linear infinite";
@@ -208,10 +240,10 @@ try {
                 } else {
                     body.classList.add('shake-screen');
                     setTimeout(() => {
-                        sndWin.play();
+                        playSound(sndWin); // ファンファーレ
                         btnContainer.classList.add('hidden');
                         msg.innerHTML = "WIN!!";
-                        msg.classList.add('win-text', 'show');
+                        msg.className = 'result-text win-text show';
                         body.style.background = "linear-gradient(to right,#e60000,#f39800,#fff100,#009944,#0068b7,#1d2088,#920783,#e60000) 0 / 200%";
                         body.style.animation = "5s rainbow_bg linear infinite";
                         setTimeout(() => { window.location.href = url; }, 3000);
