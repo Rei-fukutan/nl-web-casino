@@ -567,8 +567,8 @@ $name_span = htmlspecialchars($row['name_span']);
                 <h3 style="color:#2980b9;">🎱 チャンパチ[ロアー]</h3>
                 <p>パチンコ風！安定スペックからRUSH獲得で爆連を目指せ！</p>
                 <a href="pachi_roar/roar_top.php" class="btn" style="background-color:#2980b9;">遊ぶ (1倍)</a>
-                <!-- <a href="pachi_roar/roar_top_t.php" class="btn btn-outline" style="color:#2980b9; border-color:#2980b9;">改 (4倍)</a>
-                <a href="pachi_roar/roar_top_o.php" class="btn btn-outline" style="color:#e74c3c; border-color:#e74c3c;">絶 (10倍)</a> -->
+                <a href="pachi_roar/roar_top_t.php" class="btn btn-outline" style="color:#2980b9; border-color:#2980b9;">改 (4倍)</a>
+                <a href="pachi_roar/roar_top_o.php" class="btn btn-outline" style="color:#e74c3c; border-color:#e74c3c;">絶 (10倍)</a>
             </div>
 
             <div class="game-card">

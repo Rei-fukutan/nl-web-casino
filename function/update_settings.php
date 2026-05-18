@@ -28,7 +28,7 @@ if (isset($pdo)) {
                 // ============================================
                 // ★ ここにカジノ内の全ゲーム名を登録 ★
                 // ============================================
-                $games = ['re','re_t','re_o','curse','curse_t','curse_o','roar','roar_t','roar_o' ]; 
+                $games = ['re','re_t','re_o','curse','curse_t','curse_o','roar','roar_t','roar_o','fortress']; 
                 
                 foreach ($games as $game_name) {
                     // ご指定の確率で設定を抽選

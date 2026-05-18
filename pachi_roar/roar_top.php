@@ -184,8 +184,8 @@ if ($hit >= 1) {
 
         <div class="rate-nav">
             <span style="line-height: 35px; font-weight: bold; color: #888;">他の台へ移動:</span>
-            <!-- <a href="roar_top_t.php" class="btn btn-outline" style="border-color: #3498db; color: #5dade2;">4倍レート [ロアー・改]</a>
-            <a href="roar_top_o.php" class="btn btn-outline" style="border-color: #f39c12; color: #f1c40f;">10倍レート [ロアー・絶]</a> -->
+            <a href="roar_top_t.php" class="btn btn-outline" style="border-color: #3498db; color: #5dade2;">4倍レート [ロアー・改]</a>
+            <a href="roar_top_o.php" class="btn btn-outline" style="border-color: #f39c12; color: #f1c40f;">10倍レート [ロアー・絶]</a>
         </div>
 
         <div class="card">
@@ -237,17 +237,17 @@ if ($hit >= 1) {
             <?php if ($situation == 2 || $situation == 4): ?>
                 <p style="color: #ff7979; font-weight: bold; margin: 0;">ボーナス消化中 (消費 0 N)</p>
                 <form action="play.php" method="POST" style="margin:0;">
-                    <button type="submit" class="btn btn-spin" style="background: linear-gradient(135deg, #e74c3c, #900);">V</button>
+                    <button id="playBtn" type="submit" class="btn btn-spin" style="background: linear-gradient(135deg, #e74c3c, #900);">V</button>
                 </form>
             <?php elseif ($situation == 3): ?>
                 <p style="color: #3498db; font-weight: bold; margin: 0;">運命のジャッジ (消費 0 N)</p>
                 <form action="play.php" method="POST" style="margin:0;">
-                    <button type="submit" class="btn btn-spin" style="background: linear-gradient(135deg, #8e44ad, #3498db);">PUSH</button>
+                    <button id="playBtn" type="submit" class="btn btn-spin" style="background: linear-gradient(135deg, #8e44ad, #3498db);">PUSH</button>
                 </form>
             <?php else: ?>
                 <p style="color: #888; font-weight: bold; margin: 0;">1回 250,000 N</p>
                 <form action="play.php" method="POST" style="margin:0;">
-                    <button type="submit" class="btn btn-spin">PLAY</button>
+                    <button id="playBtn" type="submit" class="btn btn-spin">PLAY</button>
                 </form>
             <?php endif; ?>
         </div>
@@ -267,5 +267,18 @@ if ($hit >= 1) {
         </div>
 
     </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const form = document.querySelector('form');
+            const btn = document.getElementById('playBtn');
+            if (form && btn) {
+                form.addEventListener('submit', () => {
+                    btn.style.opacity = '0.5';
+                    btn.style.pointerEvents = 'none';
+                    btn.innerHTML = '通信中...';
+                });
+            }
+        });
+    </script>
 </body>
 </html>
